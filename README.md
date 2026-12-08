@@ -1,59 +1,61 @@
 # EA — XAUUSD (Gold) Trading Bot
 
-Python project for developing a modular, testable Expert Advisor (EA) targeting **XAUUSD (gold)**. Development is staged and demo-only by default. This is experimental software; it does not promise profitability or constitute financial advice.
+A native, chart-attached MetaTrader 5 Expert Advisor (MQL5) targeting XAUUSD (gold), with Python retained for research, data validation, storage and future backtesting. Development is staged and demo-only by default.
 
-## Current status
+## Intended deployment
 
-The repository includes an initial, read-only Phase 1 market-data foundation: normalized candle and symbol-specification models, fail-closed OHLCV validation, CSV persistence, and an optional MetaTrader 5 data adapter. It does **not** place orders. Broker/platform details and the exact broker symbol still need to be confirmed and tested against your own MT5 demo terminal.
+1. Open MT5 and log in to the broker's demo account.
+2. Open the broker's gold chart (for example XAUUSD, XAUUSDm or GOLD).
+3. Select the timeframe you want (M5, M15, H1, H4, etc.).
+4. Compile MQL5/Experts/XAUUSD_ChartEA.mq5 in MetaEditor and attach it to that chart.
+5. Check the Experts/Journal logs for broker, symbol, timeframe and specification details.
 
-See [ROADMAP.md](ROADMAP.md) for project phases, XAUUSD-specific requirements, and exit criteria.
+The EA reads the attached chart's symbol and timeframe automatically. Attach a separate instance to each chart/timeframe you want to run. It reads the connected broker/server and broker-reported gold specifications; it does not hardcode Lirunex or a universal gold symbol.
 
-## Phase 1 — MT5 data setup (Windows)
+## Current implementation status
 
-1. Install MetaTrader 5 from the broker you intend to use and log in to a **demo account**.
-2. In MT5 Market Watch, find the broker's exact gold symbol. It may be `XAUUSD`, or a broker-specific variant such as `XAUUSDm` or `GOLD`. Do not guess: use the exact displayed symbol.
-3. Create and activate a Python virtual environment, then install the project:
+The initial native MQL5 chart-attached foundation is in MQL5/Experts/XAUUSD_ChartEA.mq5. It identifies broker/account server and chart context, checks that the chart instrument appears to be gold, reads symbol specifications, retrieves closed candles (excluding the forming candle), and validates basic OHLC integrity.
+
+**This build is read-only. It does not generate trade signals or submit, modify, or close orders.** The MQL5 source still needs compilation and runtime verification in MetaEditor/MT5; it has not been verified against the user's Lirunex terminal.
+
+See docs/MT5_DEPLOYMENT.md and ROADMAP.md.
+
+## Broker and symbol detection
+
+- Broker company/server details are read from the connected MT5 account.
+- The EA uses the chart's current symbol and timeframe; no manual timeframe input is required.
+- Gold detection uses symbol currency metadata first (XAU/USD), with common symbol-name patterns (XAUUSD/GOLD) as a fallback.
+- A deliberate manual override exists for unusual broker symbols, but only use it after verifying the instrument in Market Watch and the broker's contract specification.
+- Critical missing or invalid specifications cause initialization to fail rather than allowing the EA to guess.
+- Automatic detection is not a guarantee of compatibility with every MT5 broker. Each broker's symbol, account mode, sessions and execution rules still require testing.
+
+## Python research/data setup (Windows)
+
+Python is the supporting research/data environment, not the chart-attached live EA.
 
 ```powershell
 py -3.13 -m venv .venv
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev,mt5]"
 Copy-Item .env.example .env
 ```
 
-4. Edit `.env` and set `MT5_SYMBOL` to the exact Market Watch symbol. Keep trading and live trading disabled.
-5. Ensure the MT5 terminal is open and logged in, then run:
-
-```powershell
-fetch-xauusd
-pytest
-```
-
-The fetch command requests closed M15 candles by default, validates them, reads broker-reported symbol specifications, and writes the data to `data/raw/`. It does not submit, modify, or close orders.
-
-If MT5 is installed in a non-standard location, set `MT5_TERMINAL_PATH` to the full path of `terminal64.exe` in your local `.env` file.
-
-## Important data limitations
-
-- MT5 history is limited by the history available to the terminal and its chart-history settings.
-- Candle timestamps are normalized to UTC; MT5 documents its bar timestamps as UTC.
-- MT5 bar `spread` is retained as broker-reported points, not converted into a price amount.
-- Tick volume is not centralized exchange volume for spot gold.
-- Broker symbol specifications vary. Never assume a universal gold contract size, tick value, point size, lot step, or stop distance.
-- The current adapter is read-only and excludes the currently forming candle by default.
+With the broker's MT5 terminal open and logged in, set MT5_SYMBOL in .env to the exact Market Watch symbol, then run fetch-xauusd and pytest. The fetch command is read-only and stores validated data in data/raw/.
 
 ## Safety
 
-- Trading is disabled by default.
-- Live trading is unsupported and explicitly rejected by the current scaffold.
-- Never put broker credentials, account identifiers, or secrets in source control.
-- Use broker-specific XAUUSD symbol and contract specifications; do not assume pip, point, tick, or lot conventions.
-- Research/demo only until all roadmap gates and a separate human review are complete.
+- Trading/live trading remain disabled in the current scaffold.
+- The native MQL5 foundation contains no order execution code.
+- Never commit broker credentials, account identifiers or secrets.
+- Use broker-specific XAUUSD symbol and contract specifications.
+- Demo/research only until data, strategy, risk, execution and operational gates have passed separate reviews.
 
 ## Structure
 
-- `src/forex_bot/`: application package
-- `src/forex_bot/market_data/`: normalized models, validation, provider adapters, and CSV persistence
-- `tests/`: automated tests
-- `ROADMAP.md`: phases, milestones, XAUUSD requirements, and exit criteria
+- MQL5/Experts/: native chart-attached MT5 Expert Advisor
+- src/forex_bot/: Python research and data tooling
+- src/forex_bot/market_data/: normalized models, validation, MT5 provider and CSV persistence
+- tests/: Python automated tests
+- docs/MT5_DEPLOYMENT.md: chart attachment, broker detection and verification guide
+- ROADMAP.md: phases, milestones and exit criteria
