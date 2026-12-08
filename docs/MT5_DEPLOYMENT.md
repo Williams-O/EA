@@ -7,7 +7,7 @@ The live Expert Advisor is a native MQL5 program attached to a chart in MetaTrad
 1. Open the MT5 terminal for the desired broker and log in to a demo account.
 2. Open the broker's gold chart (for example, XAUUSD, XAUUSDm, or GOLD).
 3. Select the chart timeframe (M5, M15, H1, H4, etc.).
-4. Compile `MQL5/Experts/XAUUSD_ChartEA.mq5 in MetaEditor and attach the resulting EA to that chart.
+4. Compile `MQL5/Experts/XAUUSD_ChartEA.mq5` in MetaEditor and attach the resulting EA to that chart.
 5. Confirm the initialization messages in the Experts and Journal tabs.
 
 The EA reads the attached chart's `_Symbol` and `_Period`. It also reads broker company/server details from the terminal/account and reads symbol specifications directly from MT5. The chart timeframe is therefore the EA timeframe; no separate timeframe setting is required for this chart-following mode.
