@@ -98,7 +98,7 @@ def test_sell_signal_requires_fresh_bearish_cross_and_filters(monkeypatch):
     candles = make_candles([2000.0 + i * 0.1 for i in range(300)])
     monkeypatch.setattr(module, "ema", lambda values, period: (
         [1.0] * 298 + ([12.0, 10.0] if period == 20 else
-                       [11.0, 11.0] if period == 50 else [13.0, 13.0])
+                       [11.0, 11.0] if period == 50 else [3000.0, 3000.0])
     ))
     monkeypatch.setattr(module, "rsi_wilder", lambda values, period: [40.0] * len(values))
     monkeypatch.setattr(module, "atr_wilder", lambda values, period: [2.0] * len(values))
