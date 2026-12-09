@@ -75,11 +75,12 @@ Exit criteria: repeatable, validated closed-candle and broker-spec retrieval on 
 ## Phase 2 — Strategy prototype
 
 - [x] Publish the formal v1.0 strategy specification in docs/STRATEGY_SPECIFICATION.md.
-- [ ] Define a strategy interface returning BUY, SELL or NO_TRADE.
-- [ ] Implement EMA 20/50 crossover, EMA 200 trend filter, RSI 14 confirmation and ATR 14 risk-distance calculation.
-- [ ] Evaluate only completed candles; prevent look-ahead bias.
-- [ ] Enforce the 300-closed-bar warm-up requirement and fail closed on invalid input.
-- [ ] Add deterministic tests for BUY, SELL, NO_TRADE, indicator calculations, insufficient history and invalid data.
+- [x] Define a strategy interface returning BUY, SELL or NO_TRADE.
+- [x] Implement EMA 20/50 crossover, EMA 200 trend filter, RSI 14 confirmation and ATR 14 risk-distance calculation in Python.
+- [x] Evaluate only the supplied completed-candle sequence; MT5 candle zero must be excluded by the data caller.
+- [x] Enforce the 300-closed-bar warm-up requirement and fail closed on invalid input.
+- [x] Add deterministic tests for BUY, SELL, NO_TRADE, indicator calculations, insufficient history and invalid data.
+- [ ] Run the Python test suite and lint checks in the development environment; record results before marking Phase 2 complete.
 - [ ] Evaluate suitability for XAUUSD volatility and trading sessions.
 
 The approved v1.0 rules and initial risk/exit assumptions are defined in docs/STRATEGY_SPECIFICATION.md. That document is authoritative; do not silently add an RSI upper/lower threshold or other filters not specified there.
