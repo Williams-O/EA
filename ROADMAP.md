@@ -13,10 +13,14 @@ The first release is research/demo-only. Live trading is out of scope until stra
 - [x] Broker/account server and chart symbol/timeframe detection implemented.
 - [x] Broker-reported gold symbol specifications are read and validated.
 - [x] Initial closed-candle retrieval excludes the forming candle and validates basic OHLC integrity.
-- [ ] Compile the MQL5 EA in MetaEditor and resolve compiler issues.
-- [ ] Verify chart attachment and data retrieval on the user's Lirunex demo terminal.
+- [x] Compile the MQL5 EA in MetaEditor: user-reported 0 errors and 0 warnings after version-property correction.
+- [x] Verify chart attachment and data retrieval on the user's Lirunex demo terminal: user-reported successful broker/symbol/specification detection and 100 closed bars.
+- [x] Verify chart timeframe auto-detection on M15 and M5: user-reported successful tests.
+- [ ] Run Python unit tests on the user's Windows/Python 3.13 environment.
 - [ ] Test symbol detection and specifications on at least one additional MT5 broker.
-- No strategy engine, position-sizing/risk engine, or order execution is implemented.
+- [x] Strategy v1.0 formally specified in docs/STRATEGY_SPECIFICATION.md.
+- [ ] Implement Python EMA/RSI/ATR indicator and closed-candle signal engine with unit tests.
+- No position-sizing/risk engine or order execution is implemented.
 - Trading/live trading remain disabled; the current MQL5 EA contains no order-placement code.
 
 Do not mark a phase complete until implementation is committed and exit criteria are verified by tests or documented runtime evidence.
@@ -70,14 +74,15 @@ Exit criteria: repeatable, validated closed-candle and broker-spec retrieval on 
 
 ## Phase 2 — Strategy prototype
 
+- [x] Publish the formal v1.0 strategy specification in docs/STRATEGY_SPECIFICATION.md.
 - [ ] Define a strategy interface returning BUY, SELL or NO_TRADE.
-- [ ] Implement and test the initial research hypothesis: EMA 20/50 crossover, EMA 200 trend filter and RSI 14 confirmation.
+- [ ] Implement EMA 20/50 crossover, EMA 200 trend filter, RSI 14 confirmation and ATR 14 risk-distance calculation.
 - [ ] Evaluate only completed candles; prevent look-ahead bias.
-- [ ] Make strategy parameters configurable and independent of broker detection.
-- [ ] Add deterministic tests for signals, no-signal conditions, insufficient history and invalid input.
+- [ ] Enforce the 300-closed-bar warm-up requirement and fail closed on invalid input.
+- [ ] Add deterministic tests for BUY, SELL, NO_TRADE, indicator calculations, insufficient history and invalid data.
 - [ ] Evaluate suitability for XAUUSD volatility and trading sessions.
 
-Initial hypothesis (for testing only): long when EMA20 crosses above EMA50, price is above EMA200, and RSI(14) is above 50 but below a configurable upper threshold; mirror for short. Skip incomplete data and trades rejected by data-quality, spread, session or risk filters.
+The approved v1.0 rules and initial risk/exit assumptions are defined in docs/STRATEGY_SPECIFICATION.md. That document is authoritative; do not silently add an RSI upper/lower threshold or other filters not specified there.
 
 ## Phase 3 — Backtesting and validation
 
@@ -126,8 +131,8 @@ Initial hypothesis (for testing only): long when EMA20 crosses above EMA50, pric
 - Instrument: XAUUSD (gold).
 - Deployment: native MT5 chart-attached EA; chart symbol and timeframe detected from the chart.
 - Initial research timeframe: M15, with other timeframes selectable by attaching to their charts.
-- Initial hypothesis: EMA 20/50 crossover + EMA 200 trend filter + RSI 14 confirmation.
-- Stop model: ATR-based, subject to testing and broker minimum-stop constraints.
+- Approved research strategy: EMA 20/50 crossover + EMA 200 trend filter + RSI 14 confirmation; ATR 14 for initial stop-distance research.
+- Strategy details, signal indexing, warm-up, risk assumptions and validation gates: docs/STRATEGY_SPECIFICATION.md.
 - Demo risk cap: 0.5% per trade; daily loss cap: 2% (both subject to validation).
 - Python: research, data tooling and backtesting support; not the chart-attached live engine.
 - Platform: MetaTrader 5 / MQL5. Compatibility with each broker must be tested.
