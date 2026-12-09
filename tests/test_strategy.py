@@ -75,3 +75,34 @@ def test_invalid_history_fails_closed():
 def test_config_rejects_fast_ema_not_faster_than_slow():
     with pytest.raises(ValueError):
         StrategyConfig(fast_ema_period=50, slow_ema_period=20).validate()
+
+def test_buy_signal_requires_fresh_bullish_cross_and_filters(monkeypatch):
+    import forex_bot.strategy.signals as module
+
+    candles = make_candles([2000.0 + i * 0.1 for i in range(300)])
+    monkeypatch.setattr(module, "ema", lambda values, period: (
+        [1.0] * 298 + ([10.0, 12.0] if period == 20 else
+                       [11.0, 11.0] if period == 50 else [9.0, 9.0])
+    ))
+    monkeypatch.setattr(module, "rsi_wilder", lambda values, period: [60.0] * len(values))
+    monkeypatch.setattr(module, "atr_wilder", lambda values, period: [2.0] * len(values))
+    result = module.evaluate_signal(candles, config())
+    assert result.direction is SignalDirection.BUY
+    assert result.risk_distance == pytest.approx(3.0)
+    assert result.reward_distance == pytest.approx(6.0)
+
+
+def test_sell_signal_requires_fresh_bearish_cross_and_filters(monkeypatch):
+    import forex_bot.strategy.signals as module
+
+    candles = make_candles([2000.0 + i * 0.1 for i in range(300)])
+    monkeypatch.setattr(module, "ema", lambda values, period: (
+        [1.0] * 298 + ([12.0, 10.0] if period == 20 else
+                       [11.0, 11.0] if period == 50 else [13.0, 13.0])
+    ))
+    monkeypatch.setattr(module, "rsi_wilder", lambda values, period: [40.0] * len(values))
+    monkeypatch.setattr(module, "atr_wilder", lambda values, period: [2.0] * len(values))
+    result = module.evaluate_signal(candles, config())
+    assert result.direction is SignalDirection.SELL
+    assert result.risk_distance == pytest.approx(3.0)
+    assert result.reward_distance == pytest.approx(6.0)
