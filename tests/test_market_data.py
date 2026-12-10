@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -7,11 +7,11 @@ from forex_bot.market_data.validation import validate_candles
 
 
 def candle(minute: int, **overrides) -> Candle:
-    values = dict(
-        timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=minute),
-        open=2000.0, high=2002.0, low=1998.0, close=2001.0,
-        tick_volume=100, spread_points=20, real_volume=0,
-    )
+    values = {
+        "timestamp": datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=minute),
+        "open": 2000.0, "high": 2002.0, "low": 1998.0, "close": 2001.0,
+        "tick_volume": 100, "spread_points": 20, "real_volume": 0,
+    }
     values.update(overrides)
     return Candle(**values)
 
@@ -47,7 +47,7 @@ def test_non_positive_price_is_rejected():
 
 
 def test_stale_candle_is_rejected():
-    now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    now = datetime(2026, 1, 2, tzinfo=UTC)
     with pytest.raises(ValueError, match="stale"):
         validate_candles([candle(0)], max_age_seconds=60, now=now)
 
