@@ -41,7 +41,7 @@ pip install -e ".[dev,mt5]"
 Copy-Item .env.example .env
 ```
 
-With the broker's MT5 terminal open and logged in, set MT5_SYMBOL in .env to the exact Market Watch symbol, then run fetch-xauusd and pytest. The fetch command is read-only and stores validated data in data/raw/.
+With the broker's MT5 terminal open and logged in, set MT5_SYMBOL in `.env` to the exact Market Watch symbol (for your Lirunex terminal, `XAUUSD.std`). Set `MT5_START_UTC` and `MT5_END_UTC` to timezone-aware ISO-8601 UTC timestamps, choose `MT5_TIMEFRAME`, then run `fetch-xauusd`. Repeat for M5, M15, H1 and H4 using the same date boundaries. The command is read-only and stores validated CSV files in `data/raw/`. Run `pytest -v` and `ruff check .` before treating the research implementation as verified.
 
 ## Safety
 
