@@ -3,11 +3,11 @@
 This module is research-only. It does not size positions or submit orders.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 import math
-from collections.abc import Sequence
 
 from ..market_data.models import Candle
 from ..market_data.validation import validate_candles
@@ -36,8 +36,9 @@ class StrategyConfig:
             self.fast_ema_period, self.slow_ema_period, self.trend_ema_period,
             self.rsi_period, self.atr_period, self.minimum_closed_bars,
         )
-        if any(period <= 0 for period in periods):
-            raise ValueError("All strategy periods and minimum history must be positive.")
+        if any(isinstance(value, bool) or not isinstance(value, int) or value <= 0
+               for value in periods):
+            raise ValueError("All strategy periods and minimum history must be positive integers.")
         if self.fast_ema_period >= self.slow_ema_period:
             raise ValueError("Fast EMA period must be less than slow EMA period.")
         if self.minimum_closed_bars < max(
@@ -68,8 +69,15 @@ class Signal:
 def evaluate_signal(
     closed_candles: Sequence[Candle],
     config: StrategyConfig = StrategyConfig(),
+    *,
+    max_age_seconds: float | None = None,
+    now: datetime | None = None,
 ) -> Signal:
-    """Evaluate the latest completed candle; caller must exclude MT5 candle zero."""
+    """Evaluate completed candles; caller must exclude MT5 candle zero.
+
+    For live evaluation, callers must supply a timeframe-appropriate age limit.
+    Leave the age limit unset for historical/backtest evaluation.
+    """
     config.validate()
     if len(closed_candles) < config.minimum_closed_bars:
         return Signal(
@@ -78,7 +86,9 @@ def evaluate_signal(
             f"{config.minimum_closed_bars} required.",
         )
     try:
-        candles = validate_candles(closed_candles)
+        candles = validate_candles(
+            closed_candles, max_age_seconds=max_age_seconds, now=now,
+        )
     except (TypeError, ValueError) as exc:
         return Signal(SignalDirection.NO_TRADE, None, f"Invalid candle data: {exc}")
 
