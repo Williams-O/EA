@@ -16,7 +16,7 @@ The first release is research/demo-only. Live trading is out of scope until stra
 - [x] Compile the MQL5 EA in MetaEditor: user-reported 0 errors and 0 warnings after version-property correction.
 - [x] Verify chart attachment and data retrieval on the user's Lirunex demo terminal: user-reported successful broker/symbol/specification detection and 100 closed bars.
 - [x] Verify chart timeframe auto-detection on M15 and M5: user-reported successful tests.
-- [ ] Run Python unit tests on the user's Windows/Python 3.13 environment.
+- [ ] Re-run Python unit tests and lint checks after the code-review corrections on the user's Windows/Python 3.13 environment.
 - [ ] Test symbol detection and specifications on at least one additional MT5 broker.
 - [x] Strategy v1.0 formally specified in docs/STRATEGY_SPECIFICATION.md.
 - [ ] Implement Python EMA/RSI/ATR indicator and closed-candle signal engine with unit tests.
@@ -80,7 +80,7 @@ Exit criteria: repeatable, validated closed-candle and broker-spec retrieval on 
 - [x] Evaluate only the supplied completed-candle sequence; MT5 candle zero must be excluded by the data caller.
 - [x] Enforce the 300-closed-bar warm-up requirement and fail closed on invalid input.
 - [x] Add deterministic tests for BUY, SELL, NO_TRADE, indicator calculations, insufficient history and invalid data.
-- [ ] Run the Python test suite and lint checks in the development environment; record results before marking Phase 2 complete.
+- [ ] Re-run the Python test suite and lint checks after code-review corrections; record results before marking Phase 2 complete.
 - [ ] Evaluate suitability for XAUUSD volatility and trading sessions.
 
 The approved v1.0 rules and initial risk/exit assumptions are defined in docs/STRATEGY_SPECIFICATION.md. That document is authoritative; do not silently add an RSI upper/lower threshold or other filters not specified there.
