@@ -1,6 +1,6 @@
 """MetaTrader 5 data adapter. It retrieves data only and never sends orders."""
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Self
 
 from ..models import Candle, SymbolSpecifications
 from ..validation import validate_candles
@@ -35,7 +35,7 @@ class MT5MarketDataProvider:
             self._mt5.shutdown()
             self._connected = False
 
-    def __enter__(self) -> "MT5MarketDataProvider":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: Any) -> None:
