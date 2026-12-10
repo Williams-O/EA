@@ -9,6 +9,9 @@ from .providers.mt5 import MT5MarketDataProvider
 from .storage import save_candles_csv
 
 
+logger = logging.getLogger(__name__)
+
+
 def main() -> None:
     load_dotenv()
     symbol = os.getenv("MT5_SYMBOL", "XAUUSD").strip()
@@ -23,12 +26,12 @@ def main() -> None:
         candles = provider.get_candles(symbol, timeframe, count, include_forming=False)
         output = Path("data") / "raw" / f"{symbol}_{timeframe}.csv"
         save_candles_csv(output, candles)
-    logging.info("Broker symbol: %s", specs.symbol)
-    logging.info("Digits=%s point=%s tick_size=%s tick_value=%s contract_size=%s",
+    logger.info("Broker symbol: %s", specs.symbol)
+    logger.info("Digits=%s point=%s tick_size=%s tick_value=%s contract_size=%s",
                  specs.digits, specs.point, specs.trade_tick_size,
                  specs.trade_tick_value, specs.trade_contract_size)
-    logging.info("Saved %s closed candles to %s", len(candles), output)
-    logging.info("Latest candle (UTC): %s", candles[-1].timestamp.isoformat())
+    logger.info("Saved %s closed candles to %s", len(candles), output)
+    logger.info("Latest candle (UTC): %s", candles[-1].timestamp.isoformat())
 
 
 if __name__ == "__main__":
