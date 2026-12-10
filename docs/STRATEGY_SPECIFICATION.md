@@ -26,7 +26,9 @@ All indicators use the candle **Close** unless otherwise stated:
 | RSI | 14 | Wilder's smoothed gain/loss (standard RSI) |
 | ATR | 14 | Wilder's smoothed true range |
 
-Indicator inputs must be chronological and consist only of completed candles. The initial minimum history requirement is **300 closed candles**. Indicator values are unavailable until their respective warm-up requirements are met; the strategy must return NO_TRADE when required values are unavailable.
+Indicator inputs must be chronological and consist only of completed candles. EMA initialization uses an SMA seed over the first N closing prices, followed by the standard recursive EMA formula; EMA values before the seed are unavailable. RSI and ATR use Wilder smoothing as defined above. The initial minimum history requirement is **300 closed candles**. Indicator values are unavailable until their respective warm-up requirements are met; the strategy must return NO_TRADE when required values are unavailable.
+
+For live signal evaluation, the caller must supply a timeframe-appropriate maximum candle age and current timezone-aware timestamp. Historical/backtest evaluation deliberately omits this live-age gate because historical candles are expected to be old. A live caller that does not configure the freshness gate is not considered production-ready.
 
 ## 4. Candle indexing and signal timing
 
