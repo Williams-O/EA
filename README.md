@@ -18,7 +18,7 @@ The initial native MQL5 chart-attached foundation is in MQL5/Experts/XAUUSD_Char
 
 **The native MQL5 EA remains read-only and does not submit, modify, or close orders.** The Python research layer now contains the first EMA/RSI/ATR signal engine; it is separate from the chart-attached EA and does not execute trades. The user has reported successful MetaEditor compilation (0 errors, 0 warnings) and Lirunex demo chart checks on M15 and M5, including 100 closed bars. These terminal results are user-reported and have not been independently inspected. The Python suite previously passed 19 tests on the pre-review implementation; the EMA initialization and freshness-gate corrections now require a fresh local test run. The EA remains read-only.
 
-See docs/MT5_DEPLOYMENT.md, docs/STRATEGY_SPECIFICATION.md and ROADMAP.md.
+See docs/MT5_DEPLOYMENT.md, docs/STRATEGY_SPECIFICATION.md, docs/BACKTESTING_PROTOCOL.md and ROADMAP.md.
 
 ## Broker and symbol detection
 
@@ -60,4 +60,5 @@ With the broker's MT5 terminal open and logged in, set MT5_SYMBOL in .env to the
 - docs/MT5_DEPLOYMENT.md: chart attachment, broker detection and verification guide
 - docs/STRATEGY_SPECIFICATION.md: approved EMA trend-momentum strategy v1.0
 - src/forex_bot/strategy/: research-only indicators and signal evaluation
+- docs/BACKTESTING_PROTOCOL.md: historical-data, execution-cost, validation and reporting rules
 - ROADMAP.md: phases, milestones and exit criteria
