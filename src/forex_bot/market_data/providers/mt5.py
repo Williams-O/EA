@@ -1,5 +1,5 @@
 """MetaTrader 5 data adapter. It retrieves data only and never sends orders."""
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Self
 
 from ..models import Candle, SymbolSpecifications
@@ -78,6 +78,40 @@ class MT5MarketDataProvider:
             for row in rows
         ]
         candles.sort(key=lambda item: item.timestamp)
+        return validate_candles(candles)
+
+
+    def get_candles_range(self, symbol: str, timeframe: str,
+                          start: datetime, end: datetime) -> list[Candle]:
+        """Fetch a fixed UTC date range and retain only fully closed candles."""
+        if start.tzinfo is None or start.utcoffset() is None or end.tzinfo is None or end.utcoffset() is None:
+            raise ValueError("Historical range boundaries must be timezone-aware.")
+        start_utc, end_utc = start.astimezone(UTC), end.astimezone(UTC)
+        if start_utc >= end_utc:
+            raise ValueError("Historical start must be earlier than end.")
+        key = timeframe.upper()
+        tf_name = _TIMEFRAMES.get(key)
+        if tf_name is None:
+            raise ValueError(f"Unsupported timeframe {timeframe!r}; choose {', '.join(_TIMEFRAMES)}.")
+        self._require_symbol(symbol)
+        rates = self._mt5.copy_rates_range(
+            symbol, getattr(self._mt5, tf_name), start_utc, end_utc,
+        )
+        if rates is None:
+            raise RuntimeError(f"MT5 historical range request failed: {self._mt5.last_error()}")
+        now = datetime.now(UTC)
+        duration = _TIMEFRAME_DELTAS[key]
+        candles = []
+        for row in rates:
+            opened = datetime.fromtimestamp(int(row["time"]), tz=UTC)
+            if opened + duration > now:
+                continue
+            candles.append(Candle(
+                timestamp=opened, open=float(row["open"]), high=float(row["high"]),
+                low=float(row["low"]), close=float(row["close"]),
+                tick_volume=int(row["tick_volume"]), spread_points=int(row["spread"]),
+                real_volume=int(row["real_volume"]),
+            ))
         return validate_candles(candles)
 
     def get_symbol_specifications(self, symbol: str) -> SymbolSpecifications:
