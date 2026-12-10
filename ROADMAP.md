@@ -88,9 +88,13 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 ## Phase 3 — Backtesting and validation
 
 - [ ] Build an event-driven research/backtesting engine in Python.
+- [x] Define a reproducible historical-data, execution-cost and validation protocol in docs/BACKTESTING_PROTOCOL.md.
+- [ ] Add UTC date-range export for a common Lirunex XAUUSD.std history window on M5, M15, H1 and H4.
+- [ ] Verify and archive the historical data manifest and quality report before performance testing.
 - [ ] Model XAUUSD spread, commission, swap, slippage and realistic fills using broker-specific assumptions.
 - [ ] Prevent look-ahead bias and data leakage; separate development, validation and out-of-sample periods.
 - [ ] Run walk-forward and parameter-sensitivity analysis across trending, ranging, high-volatility and low-liquidity regimes.
+- [ ] Keep development, validation and untouched out-of-sample results separate; apply conservative same-bar stop/target handling.
 - [ ] Report net return, maximum drawdown, profit factor, expectancy, Sharpe ratio, trade count and win/loss streaks.
 - [ ] Record data source, date range, symbol specifications, parameters and test configuration for every run.
 
