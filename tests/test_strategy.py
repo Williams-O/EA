@@ -26,11 +26,21 @@ def config():
     return StrategyConfig(minimum_closed_bars=300)
 
 
-def test_ema_seed_and_smoothing():
-    values = ema([10.0, 12.0, 12.0], 2)
-    assert values[0] == 10.0
-    assert values[1] == pytest.approx(11.3333333333)
-    assert values[2] == pytest.approx(11.7777777778)
+def test_ema_uses_sma_seed_and_smoothing():
+    values = ema([10.0, 12.0, 14.0, 12.0], 2)
+    assert values[0] is None
+    assert values[1] == 11.0
+    assert values[2] == pytest.approx(13.0)
+    assert values[3] == pytest.approx(12.3333333333)
+
+
+def test_ema_returns_unavailable_values_until_seed():
+    assert ema([10.0, 12.0], 3) == [None, None]
+
+
+def test_ema_rejects_non_finite_values():
+    with pytest.raises(ValueError, match="non-finite"):
+        ema([10.0, float("nan")], 2)
 
 
 def test_rsi_wilder_flat_and_rising_series():
@@ -72,9 +82,20 @@ def test_invalid_history_fails_closed():
     assert "Invalid candle data" in result.reason
 
 
+def test_stale_latest_candle_fails_closed():
+    candles = make_candles([2000.0 + i * 0.1 for i in range(320)])
+    result = evaluate_signal(
+        candles, config(), max_age_seconds=60,
+        now=candles[-1].timestamp + timedelta(minutes=2),
+    )
+    assert result.direction is SignalDirection.NO_TRADE
+    assert "stale" in result.reason
+
+
 def test_config_rejects_fast_ema_not_faster_than_slow():
     with pytest.raises(ValueError):
         StrategyConfig(fast_ema_period=50, slow_ema_period=20).validate()
+
 
 def test_buy_signal_requires_fresh_bullish_cross_and_filters(monkeypatch):
     import forex_bot.strategy.signals as module
