@@ -72,8 +72,8 @@ def run_backtest(
     candles: list[Candle],
     specs: SymbolSpecifications,
     *,
-    strategy: StrategyConfig = StrategyConfig(),
-    costs: BacktestCosts = BacktestCosts(),
+    strategy: StrategyConfig | None = None,
+    costs: BacktestCosts | None = None,
     starting_balance: float = 10_000.0,
 ) -> BacktestResult:
     """Simulate one position at a time; fixed volume only, no order execution.
@@ -82,6 +82,8 @@ def run_backtest(
     from each bar's recorded spread_points. If SL and TP are both touched in one bar,
     SL wins. Gaps through a stop fill at the worse bar open. This is not tick simulation.
     """
+    strategy = strategy or StrategyConfig()
+    costs = costs or BacktestCosts()
     strategy.validate()
     costs.validate()
     specs.validate()
