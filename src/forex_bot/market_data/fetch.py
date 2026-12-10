@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def _utc_env(name: str) -> datetime:
     value = os.environ[name].strip()
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"{name} must include a timezone, preferably UTC.")
     return parsed.astimezone(UTC)
