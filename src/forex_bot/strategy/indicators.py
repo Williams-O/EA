@@ -1,4 +1,4 @@
-"""Deterministic EMA, Wilder RSI and Wilder ATR calculations."""
+"""Deterministic SMA-seeded EMA, Wilder RSI and Wilder ATR calculations."""
 
 from collections.abc import Sequence
 import math
@@ -7,18 +7,20 @@ from ..market_data.models import Candle
 
 
 def ema(values: Sequence[float], period: int) -> list[float | None]:
-    """Return an EMA series seeded with the first observation."""
-    if period <= 0:
-        raise ValueError("EMA period must be positive.")
-    if not values:
-        return []
-    if any(not math.isfinite(value) for value in values):
+    """Return an SMA-seeded EMA; values before the seed are unavailable."""
+    if isinstance(period, bool) or not isinstance(period, int) or period <= 0:
+        raise ValueError("EMA period must be a positive integer.")
+    if any(not math.isfinite(float(value)) for value in values):
         raise ValueError("EMA input contains a non-finite value.")
-    alpha = 2.0 / (period + 1.0)
+
     result: list[float | None] = [None] * len(values)
-    current = float(values[0])
-    result[0] = current
-    for index in range(1, len(values)):
+    if len(values) < period:
+        return result
+
+    alpha = 2.0 / (period + 1.0)
+    current = sum(float(value) for value in values[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(values)):
         current = alpha * float(values[index]) + (1.0 - alpha) * current
         result[index] = current
     return result
@@ -26,12 +28,12 @@ def ema(values: Sequence[float], period: int) -> list[float | None]:
 
 def rsi_wilder(values: Sequence[float], period: int = 14) -> list[float | None]:
     """Calculate standard RSI using Wilder smoothing; first value appears at index=period."""
-    if period <= 0:
-        raise ValueError("RSI period must be positive.")
+    if isinstance(period, bool) or not isinstance(period, int) or period <= 0:
+        raise ValueError("RSI period must be a positive integer.")
+    if any(not math.isfinite(float(value)) for value in values):
+        raise ValueError("RSI input contains a non-finite value.")
     if len(values) <= period:
         return [None] * len(values)
-    if any(not math.isfinite(value) for value in values):
-        raise ValueError("RSI input contains a non-finite value.")
 
     changes = [float(values[i]) - float(values[i - 1]) for i in range(1, len(values))]
     gains = [max(change, 0.0) for change in changes]
@@ -58,8 +60,8 @@ def rsi_wilder(values: Sequence[float], period: int = 14) -> list[float | None]:
 
 def atr_wilder(candles: Sequence[Candle], period: int = 14) -> list[float | None]:
     """Calculate ATR with Wilder smoothing; first value appears at index=period-1."""
-    if period <= 0:
-        raise ValueError("ATR period must be positive.")
+    if isinstance(period, bool) or not isinstance(period, int) or period <= 0:
+        raise ValueError("ATR period must be a positive integer.")
     if len(candles) < period:
         return [None] * len(candles)
 
