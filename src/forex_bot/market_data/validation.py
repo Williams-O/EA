@@ -1,7 +1,7 @@
 """Fail-closed validation for normalized OHLCV candles."""
 import math
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .models import Candle
 
@@ -32,10 +32,10 @@ def validate_candles(
     if max_age_seconds is not None:
         if max_age_seconds <= 0:
             raise ValueError("max_age_seconds must be positive.")
-        reference = now or datetime.now(timezone.utc)
+        reference = now or datetime.now(UTC)
         if reference.tzinfo is None or reference.utcoffset() is None:
             raise ValueError("now must be timezone-aware.")
-        age = (reference.astimezone(timezone.utc) - candles[-1].timestamp).total_seconds()
+        age = (reference.astimezone(UTC) - candles[-1].timestamp).total_seconds()
         if age < 0 or age > max_age_seconds:
             raise ValueError(f"Latest candle is stale or future-dated (age={age:.1f}s).")
     return list(candles)

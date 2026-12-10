@@ -1,7 +1,7 @@
 """Normalized, broker-independent market-data models."""
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import math
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +20,7 @@ class Candle:
     def __post_init__(self) -> None:
         if self.timestamp.tzinfo is None or self.timestamp.utcoffset() is None:
             raise ValueError("Candle timestamp must be timezone-aware.")
-        object.__setattr__(self, "timestamp", self.timestamp.astimezone(timezone.utc))
+        object.__setattr__(self, "timestamp", self.timestamp.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)

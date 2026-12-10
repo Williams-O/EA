@@ -8,7 +8,6 @@ from dotenv import load_dotenv
 from .providers.mt5 import MT5MarketDataProvider
 from .storage import save_candles_csv
 
-
 logger = logging.getLogger(__name__)
 
 

@@ -1,6 +1,8 @@
 """CLI entry point. No broker connection or order placement occurs."""
 import logging
+
 from .config import settings
+
 
 def main() -> None:
     settings.validate()

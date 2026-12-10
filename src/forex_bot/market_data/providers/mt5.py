@@ -1,10 +1,9 @@
 """MetaTrader 5 data adapter. It retrieves data only and never sends orders."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Self
 
 from ..models import Candle, SymbolSpecifications
 from ..validation import validate_candles
-
 
 _TIMEFRAMES = {
     "M1": "TIMEFRAME_M1", "M5": "TIMEFRAME_M5", "M15": "TIMEFRAME_M15",
@@ -38,7 +37,7 @@ class MT5MarketDataProvider:
     def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_: Any) -> None:
+    def __exit__(self, *_: object) -> None:
         self.close()
 
     def _require_symbol(self, symbol: str) -> Any:
@@ -70,7 +69,7 @@ class MT5MarketDataProvider:
             rows = rows[:-1]
         candles = [
             Candle(
-                timestamp=datetime.fromtimestamp(int(row["time"]), tz=timezone.utc),
+                timestamp=datetime.fromtimestamp(int(row["time"]), tz=UTC),
                 open=float(row["open"]), high=float(row["high"]),
                 low=float(row["low"]), close=float(row["close"]),
                 tick_volume=int(row["tick_volume"]),

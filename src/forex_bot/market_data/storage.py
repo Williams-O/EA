@@ -1,6 +1,7 @@
 """Simple deterministic CSV persistence for validated candle history."""
 import csv
 from pathlib import Path
+
 from .models import Candle
 from .validation import validate_candles
 

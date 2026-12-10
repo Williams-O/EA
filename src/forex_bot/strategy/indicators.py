@@ -1,7 +1,7 @@
 """Deterministic SMA-seeded EMA, Wilder RSI and Wilder ATR calculations."""
 
-from collections.abc import Sequence
 import math
+from collections.abc import Sequence
 
 from ..market_data.models import Candle
 

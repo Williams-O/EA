@@ -1,11 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from forex_bot.market_data.models import Candle
 from forex_bot.strategy.indicators import atr_wilder, ema, rsi_wilder
 from forex_bot.strategy.signals import (
-    SignalDirection, StrategyConfig, evaluate_signal,
+    SignalDirection,
+    StrategyConfig,
+    evaluate_signal,
 )
 
 
@@ -14,7 +16,7 @@ def make_candles(closes):
     for index, close in enumerate(closes):
         previous = closes[index - 1] if index else close
         result.append(Candle(
-            timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=index),
+            timestamp=datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=index),
             open=float(previous), high=float(max(previous, close) + 1),
             low=float(min(previous, close) - 1), close=float(close),
             tick_volume=100,

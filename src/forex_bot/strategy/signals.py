@@ -3,11 +3,11 @@
 This module is research-only. It does not size positions or submit orders.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-import math
 
 from ..market_data.models import Candle
 from ..market_data.validation import validate_candles

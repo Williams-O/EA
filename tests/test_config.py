@@ -1,5 +1,7 @@
-from forex_bot.config import Settings
 import pytest
+
+from forex_bot.config import Settings
+
 
 def test_defaults_are_safe():
     cfg = Settings()
