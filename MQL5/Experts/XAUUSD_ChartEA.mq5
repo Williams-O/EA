@@ -4,7 +4,7 @@
 //| Phase 1 only: broker/chart detection and read-only market data.   |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.1.0"
+#property version   "1.000"
 #property description "XAUUSD chart-attached EA foundation (read-only; no order execution)."
 
 input bool InpAllowManualGoldOverride = false; // Allow a non-standard gold symbol after manual review
@@ -27,16 +27,14 @@ bool IsGoldSymbol(const string symbol)
    StringToUpper(base_currency);
    StringToUpper(profit_currency);
 
-   // Prefer instrument metadata. Name matching is a fallback for brokers
-   // whose custom gold symbols do not populate currency metadata.
-   if(base_currency == "XAU" && profit_currency == "USD")
-      return true;
+   // If broker currency metadata exists, require an exact XAU/USD contract.
+   // Do not let a generic GOLD name override contradictory metadata.
+   if(base_currency != "" || profit_currency != "")
+      return (base_currency == "XAU" && profit_currency == "USD");
 
-   if(StringFind(upper_symbol, "XAUUSD") >= 0 ||
-      StringFind(upper_symbol, "GOLD") >= 0)
-      return true;
-
-   return false;
+   // Name fallback is permitted only when currency metadata is unavailable.
+   return (StringFind(upper_symbol, "XAUUSD") >= 0 ||
+           StringFind(upper_symbol, "GOLD") >= 0);
 }
 
 //+------------------------------------------------------------------+
@@ -70,7 +68,8 @@ bool ReadAndValidateSymbolSpecifications()
 
    if(point <= 0.0 || tick_size <= 0.0 || tick_value <= 0.0 ||
       contract_size <= 0.0 || volume_min <= 0.0 ||
-      volume_max < volume_min || volume_step <= 0.0 || digits < 0)
+      volume_max < volume_min || volume_step <= 0.0 || digits < 0 ||
+      stops_level < 0 || freeze_level < 0)
    {
       Print("INIT FAILED: broker returned invalid or incomplete symbol specifications.");
       return false;
