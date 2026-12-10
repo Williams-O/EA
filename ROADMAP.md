@@ -81,21 +81,24 @@ Exit criteria: repeatable, validated closed-candle and broker-spec retrieval on 
 - [x] Enforce the 300-closed-bar warm-up requirement and fail closed on invalid input.
 - [x] Add deterministic tests for BUY, SELL, NO_TRADE, indicator calculations, insufficient history and invalid data.
 - [ ] Re-run the Python test suite and lint checks after code-review corrections; record results before marking Phase 2 complete.
+- [x] Add GitHub Actions workflow for Python tests and Ruff lint on pushes and pull requests.
 - [ ] Evaluate suitability for XAUUSD volatility and trading sessions.
 
 The approved v1.0 rules and initial risk/exit assumptions are defined in docs/STRATEGY_SPECIFICATION.md. That document is authoritative; do not silently add an RSI upper/lower threshold or other filters not specified there.
 
 ## Phase 3 — Backtesting and validation
 
-- [ ] Build an event-driven research/backtesting engine in Python.
+- [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling (automated tests and review still pending).
 - [x] Define a reproducible historical-data, execution-cost and validation protocol in docs/BACKTESTING_PROTOCOL.md.
 - [ ] Add UTC date-range export for a common Lirunex XAUUSD.std history window on M5, M15, H1 and H4.
 - [ ] Verify and archive the historical data manifest and quality report before performance testing.
-- [ ] Model XAUUSD spread, commission, swap, slippage and realistic fills using broker-specific assumptions.
+- [x] Add configurable spread approximation, commission, swap and slippage inputs to the research backtester; confirm actual Lirunex costs before interpreting results.
+- [ ] Improve execution model with broker-verified cost schedules and tick-level data where available.
 - [ ] Prevent look-ahead bias and data leakage; separate development, validation and out-of-sample periods.
 - [ ] Run walk-forward and parameter-sensitivity analysis across trending, ranging, high-volatility and low-liquidity regimes.
 - [ ] Keep development, validation and untouched out-of-sample results separate; apply conservative same-bar stop/target handling.
 - [ ] Report net return, maximum drawdown, profit factor, expectancy, Sharpe ratio, trade count and win/loss streaks.
+- [x] Add UTC date-range MT5 historical export and data validation (user-side retrieval still pending).
 - [ ] Record data source, date range, symbol specifications, parameters and test configuration for every run.
 
 ## Phase 4 — Risk management
