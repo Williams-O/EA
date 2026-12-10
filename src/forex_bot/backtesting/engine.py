@@ -151,13 +151,16 @@ def run_backtest(
             break
 
         exit_bar = data[exit_index]
-        price_move = exit_price - entry if direction == "BUY" else entry - exit_price
+        # Remove adverse slippage embedded in fills for gross P/L, then deduct it explicitly.
+        gross_entry = entry - costs.slippage_price if direction == "BUY" else entry + costs.slippage_price
+        gross_exit = exit_price + costs.slippage_price if direction == "BUY" else exit_price - costs.slippage_price
+        price_move = gross_exit - gross_entry if direction == "BUY" else gross_entry - gross_exit
         gross = _cash_value(price_move, specs, costs.volume_lots)
         commission = 2 * costs.commission_per_lot_per_side * costs.volume_lots
         held_days = max(0, (exit_bar.timestamp.date() - entry_bar.timestamp.date()).days)
         swap = held_days * costs.swap_per_lot_per_day * costs.volume_lots
         slippage_cash = _cash_value(2 * costs.slippage_price, specs, costs.volume_lots)
-        net = gross - commission - swap
+        net = gross - commission - swap - slippage_cash
         initial_risk_cash = _cash_value(risk, specs, costs.volume_lots)
         trades.append(Trade(
             direction, data[index].timestamp, entry_bar.timestamp, exit_bar.timestamp,
