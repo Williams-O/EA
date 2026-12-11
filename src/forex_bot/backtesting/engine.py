@@ -1,4 +1,4 @@
-"""Conservative event-driven OHLC backtester for the approved XAUUSD baseline."""
+"""Conservative OHLC backtester using bid candles and ask-side spread approximation."""
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -17,6 +17,10 @@ class BacktestCosts:
     slippage_price: float = 0.0
 
     def validate(self) -> None:
+        values = (self.volume_lots, self.commission_per_lot_per_side,
+                  self.swap_per_lot_per_day, self.slippage_price)
+        if any(value != value or value in (float("inf"), float("-inf")) for value in values):
+            raise ValueError("Backtest costs must be finite.")
         if self.volume_lots <= 0 or self.commission_per_lot_per_side < 0:
             raise ValueError("Volume must be positive and commission cannot be negative.")
         if self.swap_per_lot_per_day < 0 or self.slippage_price < 0:
@@ -35,6 +39,7 @@ class Trade:
     target_price: float
     exit_reason: str
     gross_profit: float
+    spread_cost: float
     commission: float
     swap: float
     slippage: float
@@ -52,6 +57,7 @@ class BacktestResult:
     starting_balance: float
     ending_balance: float
     gross_profit: float
+    spread_cost: float
     commission: float
     swap: float
     slippage: float
@@ -64,30 +70,74 @@ class BacktestResult:
     max_consecutive_losses: int
 
 
-def _cash_value(price_distance: float, specs: SymbolSpecifications, lots: float) -> float:
-    return (price_distance / specs.trade_tick_size) * specs.trade_tick_value * lots
+def _cash_value(distance: float, specs: SymbolSpecifications, lots: float) -> float:
+    return distance / specs.trade_tick_size * specs.trade_tick_value * lots
 
 
-def run_backtest(
-    candles: list[Candle],
-    specs: SymbolSpecifications,
-    *,
-    strategy: StrategyConfig | None = None,
-    costs: BacktestCosts | None = None,
-    starting_balance: float = 10_000.0,
-) -> BacktestResult:
-    """Simulate one position at a time; fixed volume only, no order execution.
+def _spread(bar: Candle, specs: SymbolSpecifications) -> float:
+    return bar.spread_points * specs.point
 
-    Signals use completed bars; entry is at the next bar open. Spread is approximated
-    from each bar's recorded spread_points. If SL and TP are both touched in one bar,
-    SL wins. Gaps through a stop fill at the worse bar open. This is not tick simulation.
+
+def _entry_fill(direction: str, bar: Candle, specs: SymbolSpecifications,
+                slippage: float) -> tuple[float, float]:
+    """BUY at ask; SELL at bid. Return actual fill and spread cost per lot."""
+    spread = _spread(bar, specs)
+    if direction == "BUY":
+        return bar.open + spread + slippage, _cash_value(spread, specs, 1.0)
+    return bar.open - slippage, 0.0
+
+
+def _find_exit(direction: str, bars: list[Candle], start: int, stop: float,
+               target: float, specs: SymbolSpecifications, slippage: float
+               ) -> tuple[int, float, str, float, float] | None:
+    """BUY exits at bid; SELL exits at ask. Stop wins same-bar ambiguity."""
+    for index in range(start, len(bars)):
+        bar = bars[index]
+        spread = _spread(bar, specs)
+        if direction == "BUY":
+            # Bid OHLC: a long position is liquidated directly at bid.
+            stop_hit, target_hit = bar.low <= stop, bar.high >= target
+            if stop_hit:
+                reference, reason = min(stop, bar.open), "STOP_LOSS"
+            elif target_hit:
+                reference, reason = target, "TAKE_PROFIT"
+            else:
+                continue
+            fill = reference - slippage
+            exit_spread_cost = 0.0
+        else:
+            # Ask OHLC is approximated by bid OHLC plus the bar's spread.
+            ask_open, ask_high, ask_low = bar.open + spread, bar.high + spread, bar.low + spread
+            stop_hit, target_hit = ask_high >= stop, ask_low <= target
+            if stop_hit:
+                reference, reason = max(stop, ask_open), "STOP_LOSS"
+            elif target_hit:
+                reference, reason = target, "TAKE_PROFIT"
+            else:
+                continue
+            fill = reference + slippage
+            exit_spread_cost = _cash_value(spread, specs, 1.0)
+        return (index, fill, reason, exit_spread_cost,
+                _cash_value(2.0 * slippage, specs, 1.0))
+    return None
+
+
+def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
+                 strategy: StrategyConfig | None = None,
+                 costs: BacktestCosts | None = None,
+                 starting_balance: float = 10_000.0) -> BacktestResult:
+    """Simulate one position at a time from bid OHLC and bar-level spread.
+
+    Entry: BUY at ask, SELL at bid. Exit: BUY at bid, SELL at ask. Spread and
+    slippage are embedded in executable fills and reported separately, not
+    deducted twice. Commission and simplified calendar-day swap are deducted.
+    This is an OHLC approximation, not tick-level execution simulation.
     """
-    strategy = strategy or StrategyConfig()
-    costs = costs or BacktestCosts()
+    strategy, costs = strategy or StrategyConfig(), costs or BacktestCosts()
     strategy.validate()
     costs.validate()
     specs.validate()
-    if starting_balance <= 0:
+    if not starting_balance > 0:
         raise ValueError("starting_balance must be positive.")
     if costs.volume_lots < specs.volume_min or costs.volume_lots > specs.volume_max:
         raise ValueError("Backtest volume is outside broker minimum/maximum.")
@@ -121,64 +171,42 @@ def run_backtest(
             continue
 
         entry_bar = data[index + 1]
-        entry_half_spread = entry_bar.spread_points * specs.point / 2.0
-        raw_entry = entry_bar.open + entry_half_spread if direction == "BUY" else entry_bar.open - entry_half_spread
-        entry = raw_entry + costs.slippage_price if direction == "BUY" else raw_entry - costs.slippage_price
+        entry, entry_spread_per_lot = _entry_fill(direction, entry_bar, specs, costs.slippage_price)
         risk = strategy.atr_stop_multiple * float(atr[cur])
         stop = entry - risk if direction == "BUY" else entry + risk
         target = entry + risk * strategy.reward_risk_ratio if direction == "BUY" else entry - risk * strategy.reward_risk_ratio
-
-        exit_index, exit_price, exit_reason = None, None, ""
-        for j in range(index + 1, len(data)):
-            bar = data[j]
-            half_spread = bar.spread_points * specs.point / 2.0
-            if direction == "BUY":
-                executable_open, executable_high, executable_low = bar.open + half_spread, bar.high, bar.low - 2 * half_spread
-                stop_hit, target_hit = executable_low <= stop, executable_high >= target
-                if stop_hit:
-                    exit_price, exit_reason = min(stop, executable_open) - costs.slippage_price, "STOP_LOSS"
-                elif target_hit:
-                    exit_price, exit_reason = target - costs.slippage_price, "TAKE_PROFIT"
-            else:
-                executable_open, executable_high, executable_low = bar.open - half_spread, bar.high + 2 * half_spread, bar.low
-                stop_hit, target_hit = executable_high >= stop, executable_low <= target
-                if stop_hit:
-                    exit_price, exit_reason = max(stop, executable_open) + costs.slippage_price, "STOP_LOSS"
-                elif target_hit:
-                    exit_price, exit_reason = target + costs.slippage_price, "TAKE_PROFIT"
-            if exit_price is not None:
-                exit_index = j
-                break
-        if exit_index is None or exit_price is None:
+        found = _find_exit(direction, data, index + 1, stop, target, specs, costs.slippage_price)
+        if found is None:
             break
+        exit_index, exit_price, reason, exit_spread_per_lot, slip_per_lot = found
 
-        exit_bar = data[exit_index]
-        # Remove adverse slippage embedded in fills for gross P/L, then deduct it explicitly.
-        gross_entry = entry - costs.slippage_price if direction == "BUY" else entry + costs.slippage_price
-        gross_exit = exit_price + costs.slippage_price if direction == "BUY" else exit_price - costs.slippage_price
-        price_move = gross_exit - gross_entry if direction == "BUY" else gross_entry - gross_exit
+        price_move = exit_price - entry if direction == "BUY" else entry - exit_price
         gross = _cash_value(price_move, specs, costs.volume_lots)
-        commission = 2 * costs.commission_per_lot_per_side * costs.volume_lots
-        held_days = max(0, (exit_bar.timestamp.date() - entry_bar.timestamp.date()).days)
+        spread_cash = (entry_spread_per_lot + exit_spread_per_lot) * costs.volume_lots
+        slippage_cash = slip_per_lot * costs.volume_lots
+        commission = 2.0 * costs.commission_per_lot_per_side * costs.volume_lots
+        held_days = max(0, (data[exit_index].timestamp.date() - entry_bar.timestamp.date()).days)
         swap = held_days * costs.swap_per_lot_per_day * costs.volume_lots
-        slippage_cash = _cash_value(2 * costs.slippage_price, specs, costs.volume_lots)
-        net = gross - commission - swap - slippage_cash
-        initial_risk_cash = _cash_value(risk, specs, costs.volume_lots)
+        net = gross - commission - swap
+        risk_cash = _cash_value(risk, specs, costs.volume_lots)
         trades.append(Trade(
-            direction, data[index].timestamp, entry_bar.timestamp, exit_bar.timestamp,
-            entry, exit_price, stop, target, exit_reason, gross, commission, swap,
-            slippage_cash, net, initial_risk_cash,
+            direction, data[index].timestamp, entry_bar.timestamp, data[exit_index].timestamp,
+            entry, exit_price, stop, target, reason, gross, spread_cash, commission,
+            swap, slippage_cash, net, risk_cash,
         ))
         index = exit_index + 1
 
     wins = [t.net_profit for t in trades if t.net_profit > 0]
     losses = [-t.net_profit for t in trades if t.net_profit < 0]
-    gross_profit = sum(t.gross_profit for t in trades)
-    commission_total, swap_total = sum(t.commission for t in trades), sum(t.swap for t in trades)
-    slippage_total, net_total = sum(t.slippage for t in trades), sum(t.net_profit for t in trades)
-    gross_wins, gross_losses = sum(wins), sum(losses)
-    factor = gross_wins / gross_losses if gross_losses else (float("inf") if gross_wins else None)
-    balance, peak, max_dd_cash, max_dd_pct = starting_balance, starting_balance, 0.0, 0.0
+    gross_total = sum(t.gross_profit for t in trades)
+    spread_total = sum(t.spread_cost for t in trades)
+    commission_total = sum(t.commission for t in trades)
+    swap_total = sum(t.swap for t in trades)
+    slippage_total = sum(t.slippage for t in trades)
+    net_total = sum(t.net_profit for t in trades)
+    factor = sum(wins) / sum(losses) if losses else (float("inf") if wins else None)
+    balance = peak = starting_balance
+    max_dd_cash = max_dd_pct = 0.0
     streak = max_streak = 0
     for trade in trades:
         balance += trade.net_profit
@@ -189,8 +217,8 @@ def run_backtest(
         streak = streak + 1 if trade.net_profit < 0 else 0
         max_streak = max(max_streak, streak)
     return BacktestResult(
-        tuple(trades), starting_balance, starting_balance + net_total, gross_profit,
-        commission_total, swap_total, slippage_total, net_total, factor,
+        tuple(trades), starting_balance, starting_balance + net_total, gross_total,
+        spread_total, commission_total, swap_total, slippage_total, net_total, factor,
         len(wins) / len(trades) * 100.0 if trades else 0.0,
         max_dd_cash, max_dd_pct,
         sum(t.r_multiple for t in trades) / len(trades) if trades else 0.0,

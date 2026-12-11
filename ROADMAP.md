@@ -19,7 +19,7 @@ The first release is research/demo-only. Live trading is out of scope until stra
 - [ ] Re-run Python unit tests and lint checks after the code-review corrections on the user's Windows/Python 3.13 environment.
 - [ ] Test symbol detection and specifications on at least one additional MT5 broker.
 - [x] Strategy v1.0 formally specified in docs/STRATEGY_SPECIFICATION.md.
-- [ ] Implement Python EMA/RSI/ATR indicator and closed-candle signal engine with unit tests.
+- [x] Implement Python EMA/RSI/ATR indicator and closed-candle signal engine with unit tests (fresh post-review CI verification remains required).
 - No position-sizing/risk engine or order execution is implemented.
 - Trading/live trading remain disabled; the current MQL5 EA contains no order-placement code.
 
@@ -88,12 +88,14 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 
 ## Phase 3 — Backtesting and validation
 
-- [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling (automated tests and review still pending).
+- [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling.
+- [ ] Validate corrected bid/ask spread execution model and expanded exit/cost tests in CI.
+- [ ] Add full equity-curve drawdown, Sharpe ratio, exposure and complete run-manifest reporting.
 - [x] Define a reproducible historical-data, execution-cost and validation protocol in docs/BACKTESTING_PROTOCOL.md.
 - [ ] Add UTC date-range export for a common Lirunex XAUUSD.std history window on M5, M15, H1 and H4.
 - [ ] Verify and archive the historical data manifest and quality report before performance testing.
 - [x] Add configurable spread approximation, commission, swap and slippage inputs to the research backtester; confirm actual Lirunex costs before interpreting results.
-- [ ] Improve execution model with broker-verified cost schedules and tick-level data where available.
+- [ ] Verify the bid-OHLC/ask-derived convention against Lirunex data; improve execution model with broker-verified cost schedules and tick-level data where available.
 - [ ] Prevent look-ahead bias and data leakage; separate development, validation and out-of-sample periods.
 - [ ] Run walk-forward and parameter-sensitivity analysis across trending, ranging, high-volatility and low-liquidity regimes.
 - [ ] Keep development, validation and untouched out-of-sample results separate; apply conservative same-bar stop/target handling.

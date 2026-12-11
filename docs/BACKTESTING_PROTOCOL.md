@@ -50,11 +50,13 @@ A backtest run is invalid unless every assumption below is recorded:
 
 - Historical spread: use the MT5 bar spread field where available, converted with the broker-reported point size. Document that bar spread is an approximation, not tick-level spread.
 - Commission: use the actual Lirunex account commission schedule for the account type. If it cannot be confirmed, report commission-excluded results separately and do not call them net results.
-- Swap: use broker-reported long/short swap rules and triple-rollover day if positions can cross rollover. If unavailable, explicitly label results as swap-excluded.
+- Swap: use broker-reported long/short swap rules and triple-rollover day if positions can cross rollover. The current backtester only has a simplified calendar-day swap approximation; it is not suitable for final net-performance claims. If actual rules cannot be modelled, explicitly label results as swap-excluded.
 - Slippage: run at least a zero-slippage baseline and adverse-slippage stress scenarios. Do not present the zero-slippage run alone as realistic execution.
 - Price value: convert price movement using broker-reported tick size and tick value, and record account currency and contract size.
-- Entry: simulate at the next bar open with the appropriate side of spread and configured adverse slippage.
-- Exits: evaluate stop/target against subsequent bars using the appropriate bid/ask approximation.
+- Price-side convention: treat MT5 chart OHLC as bid-side prices; derive ask as bid + that bar's recorded spread_points × broker point size. Verify this convention against the selected broker/data feed before interpreting results.
+- Entry: BUY at next-bar ask open; SELL at next-bar bid open. Apply configured adverse slippage to the fill.
+- Exits: BUY positions are liquidated against bid OHLC; SELL positions are liquidated against ask OHLC (bid OHLC plus that bar's spread). Apply adverse slippage to exit fills.
+- Spread and slippage are embedded in executable fills and must be reported separately without deducting them twice. Commission and swap are additional deductions.
 - Gap through stop: assume the worse available next-bar open rather than the requested stop price.
 - If stop and target are both touched within the same OHLC bar and tick ordering is unavailable, assume the stop was hit first (conservative rule).
 - Do not open and close a position on the signal candle itself.
@@ -81,7 +83,7 @@ A metric must be omitted or explicitly marked unavailable if its calculation is 
 Do not proceed to demo execution unless:
 
 1. All four datasets pass schema, chronology, OHLC, timestamp and gap checks.
-2. The backtest is event-driven and has automated tests for signal timing, spread, commission, swap, slippage, gap fills and same-bar stop/target ambiguity.
+2. The backtest is event-driven and has automated tests for signal timing, bid/ask spread treatment, commission, swap, slippage, gap fills and same-bar stop/target ambiguity. The current OHLC model remains approximate and requires comparison with tick data where available.
 3. No look-ahead bias or future-candle leakage is found.
 4. Out-of-sample results are reported separately from development results.
 5. Results remain interpretable under adverse cost assumptions and are not dependent on one isolated parameter choice or market regime.

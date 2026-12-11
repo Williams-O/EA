@@ -2,16 +2,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from forex_bot.backtesting.engine import BacktestCosts, run_backtest
+from forex_bot.backtesting.engine import (
+    BacktestCosts, _entry_fill, _find_exit, run_backtest,
+)
 from forex_bot.market_data.models import Candle, SymbolSpecifications
 from forex_bot.strategy.signals import StrategyConfig
 
 
-def candles(count=320):
+def candles(count=320, *, spread=20, open_price=2000.0, high=2002.0,
+            low=1998.0, close=2000.0):
     start = datetime(2024, 1, 1, tzinfo=UTC)
     return [
-        Candle(start + timedelta(minutes=5 * i), 2000.0, 2002.0, 1998.0,
-               2000.0, 100, 20, 0)
+        Candle(start + timedelta(minutes=5 * i), open_price, high, low, close,
+               100, spread, 0)
         for i in range(count)
     ]
 
@@ -50,3 +53,48 @@ def test_backtest_rejects_invalid_chronology():
     data[10] = data[9]
     with pytest.raises(ValueError, match="strictly increasing"):
         run_backtest(data, specs(), strategy=StrategyConfig(minimum_closed_bars=300))
+
+
+def test_buy_entry_pays_full_spread_and_adverse_slippage():
+    fill, spread_cash = _entry_fill("BUY", candles(1)[0], specs(), 0.05)
+    assert fill == pytest.approx(2000.25)
+    assert spread_cash == pytest.approx(0.20)
+
+
+def test_sell_entry_is_bid_and_has_no_entry_spread_charge():
+    fill, spread_cash = _entry_fill("SELL", candles(1)[0], specs(), 0.05)
+    assert fill == pytest.approx(1999.95)
+    assert spread_cash == 0.0
+
+
+def test_buy_exit_uses_bid_and_stop_wins_same_bar_tie():
+    data = candles(3, high=2005.0, low=1990.0)
+    result = _find_exit("BUY", data, 1, 1995.0, 2005.0, specs(), 0.0)
+    assert result is not None
+    assert result[0] == 1
+    assert result[1] == pytest.approx(1995.0)
+    assert result[2] == "STOP_LOSS"
+    assert result[3] == 0.0
+
+
+def test_sell_exit_uses_ask_including_full_bar_spread():
+    data = candles(3, spread=20, high=2000.5, low=1999.0)
+    result = _find_exit("SELL", data, 1, 2001.0, 1998.5, specs(), 0.0)
+    assert result is not None
+    assert result[0] == 1
+    assert result[1] == pytest.approx(2001.0)
+    assert result[2] == "STOP_LOSS"
+    assert result[3] == pytest.approx(0.20)
+
+
+def test_gaps_through_buy_stop_fill_at_worse_bid_open():
+    data = candles(3, open_price=1990.0, high=1995.0, low=1988.0)
+    result = _find_exit("BUY", data, 1, 1995.0, 2010.0, specs(), 0.0)
+    assert result is not None
+    assert result[1] == pytest.approx(1990.0)
+    assert result[2] == "STOP_LOSS"
+
+
+def test_cost_configuration_rejects_non_finite_values():
+    with pytest.raises(ValueError, match="finite"):
+        BacktestCosts(slippage_price=float("nan")).validate()
