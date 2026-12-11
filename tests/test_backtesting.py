@@ -78,7 +78,7 @@ def test_buy_exit_uses_bid_and_stop_wins_same_bar_tie():
 
 
 def test_sell_exit_uses_ask_including_full_bar_spread():
-    data = candles(3, spread=20, high=2000.5, low=1999.0)
+    data = candles(3, spread=20, high=2000.9, low=1999.0)
     result = _find_exit("SELL", data, 1, 2001.0, 1998.5, specs(), 0.0)
     assert result is not None
     assert result[0] == 1
