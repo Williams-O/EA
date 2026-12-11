@@ -12,9 +12,11 @@ dependencies = ["pandas>=2.2", "numpy>=1.26", "python-dotenv>=1.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]
+mt5 = ["MetaTrader5>=5.0.45"]
 
 [project.scripts]
 forex-bot = "forex_bot.main:main"
+fetch-xauusd = "forex_bot.market_data.fetch:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

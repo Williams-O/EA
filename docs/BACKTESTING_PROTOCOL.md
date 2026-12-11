@@ -1,0 +1,96 @@
+# XAUUSD Historical Backtesting Protocol — v1.0
+
+## Purpose and safety
+
+This protocol governs research testing of the approved XAUUSD EMA Trend-Momentum strategy. It is not evidence of profitability and does not authorize live trading. Historical tests must be reproducible, conservative about execution assumptions, and kept separate from demo forward testing.
+
+The current native MQL5 EA remains read-only. Python is used for historical data collection, research, validation and reporting.
+
+## Instrument and data source
+
+- Broker: Lirunex MT5 demo terminal.
+- Exact symbol to verify at collection time: `XAUUSD.std`.
+- Timeframes: M5, M15, H1 and H4, each tested independently.
+- Timestamps: normalize and store in UTC; retain the broker/server and exact symbol in the run metadata.
+- Use one common start/end interval across all four timeframes, limited to the period for which all four datasets pass validation.
+- Prefer the longest reliable common history available. Do not silently fill missing bars or interpolate prices.
+- Exclude the currently forming candle. Preserve source order and reject duplicate/out-of-order timestamps.
+- Record data gaps and market-session closures; do not treat expected weekend closures as missing intraday bars.
+
+MT5 bar history is OHLC data, not tick-by-tick execution data. The per-bar spread field is useful but does not reconstruct every spread change within a candle. If reliable tick history is available, it should be used for a later higher-fidelity execution study.
+
+## Strategy rules (fixed baseline)
+
+Use the approved `docs/STRATEGY_SPECIFICATION.md` v1.0 without adding filters:
+
+- EMA 20 / EMA 50 fresh crossover.
+- EMA 200 close-price trend filter.
+- RSI 14 Wilder confirmation above/below 50.
+- ATR 14 Wilder for stop distance.
+- At least 300 completed candles for warm-up.
+- Initial stop distance = 1.5 × signal-candle ATR; target distance = 2 × initial risk.
+- Signal is confirmed at the close of a completed candle; earliest simulated entry is the next candle's open.
+- No trailing stop, break-even, reverse-on-opposite-signal, martingale or grid.
+
+## Chronological data splits
+
+Use chronological, non-overlapping splits. The initial research default is:
+
+- First 60%: development / in-sample.
+- Next 20%: validation.
+- Final 20%: untouched out-of-sample.
+
+The split boundaries must be based on timestamps and shared across timeframes. Indicator warm-up may use preceding candles from the earlier segment, but trades and performance scoring must begin only inside the segment being evaluated. Never shuffle time-series observations.
+
+After the first baseline, use walk-forward evaluation and parameter sensitivity as diagnostics. Do not select a timeframe or parameters solely because they produce the highest in-sample return.
+
+## Execution and cost assumptions
+
+A backtest run is invalid unless every assumption below is recorded:
+
+- Historical spread: use the MT5 bar spread field where available, converted with the broker-reported point size. Document that bar spread is an approximation, not tick-level spread.
+- Commission: use the actual Lirunex account commission schedule for the account type. If it cannot be confirmed, report commission-excluded results separately and do not call them net results.
+- Swap: use broker-reported long/short swap rules and triple-rollover day if positions can cross rollover. The current backtester only has a simplified calendar-day swap approximation; it is not suitable for final net-performance claims. If actual rules cannot be modelled, explicitly label results as swap-excluded.
+- Slippage: run at least a zero-slippage baseline and adverse-slippage stress scenarios. Do not present the zero-slippage run alone as realistic execution.
+- Price value: convert price movement using broker-reported tick size and tick value, and record account currency and contract size.
+- Price-side convention: treat MT5 chart OHLC as bid-side prices; derive ask as bid + that bar's recorded spread_points × broker point size. Verify this convention against the selected broker/data feed before interpreting results.
+- Entry: BUY at next-bar ask open; SELL at next-bar bid open. Apply configured adverse slippage to the fill.
+- Exits: BUY positions are liquidated against bid OHLC; SELL positions are liquidated against ask OHLC (bid OHLC plus that bar's spread). Apply adverse slippage to exit fills.
+- Spread and slippage are embedded in executable fills and must be reported separately without deducting them twice. Commission and swap are additional deductions.
+- Gap through stop: assume the worse available next-bar open rather than the requested stop price.
+- If stop and target are both touched within the same OHLC bar and tick ordering is unavailable, assume the stop was hit first (conservative rule).
+- Do not open and close a position on the signal candle itself.
+
+If a required broker cost or contract input is unknown, keep the affected result clearly marked as incomplete; do not invent a value.
+
+## Required reports
+
+For each timeframe and each data split, report:
+
+- data start/end, bar count, missing-bar diagnostics and data-source metadata;
+- exact strategy parameters and indicator seed conventions;
+- gross profit/loss, commission, swap, slippage and net profit separately;
+- trade count, win rate, average win/loss, average R and expectancy in R;
+- profit factor, maximum peak-to-trough drawdown (cash and percent), Sharpe ratio with stated return frequency, and maximum consecutive wins/losses;
+- exposure/time-in-market and trade frequency;
+- sensitivity to spread, commission and slippage assumptions;
+- comparison with a no-trade baseline and a simple buy-and-hold/context benchmark where meaningful.
+
+A metric must be omitted or explicitly marked unavailable if its calculation is not statistically meaningful for the sample.
+
+## Validation gates
+
+Do not proceed to demo execution unless:
+
+1. All four datasets pass schema, chronology, OHLC, timestamp and gap checks.
+2. The backtest is event-driven and has automated tests for signal timing, bid/ask spread treatment, commission, swap, slippage, gap fills and same-bar stop/target ambiguity. The current OHLC model remains approximate and requires comparison with tick data where available.
+3. No look-ahead bias or future-candle leakage is found.
+4. Out-of-sample results are reported separately from development results.
+5. Results remain interpretable under adverse cost assumptions and are not dependent on one isolated parameter choice or market regime.
+6. Risk sizing and daily loss controls are implemented and tested separately before any demo order execution.
+
+Passing these gates does not guarantee future performance. Demo forward testing is a separate required stage and must begin with execution controls disabled until its own review is complete.
+
+## Run manifest
+
+Every run must preserve a machine-readable manifest containing at least: run ID, code revision, broker, server, symbol, account currency, symbol specifications, timeframe, UTC date range, data file hash, strategy version, split boundaries, spread source, commission, swap, slippage, execution assumptions, and software versions.
