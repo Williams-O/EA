@@ -3,7 +3,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from forex_bot.backtesting.engine import (
-    BacktestCosts, _entry_fill, _find_exit, run_backtest,
+    BacktestCosts,
+    _entry_fill,
+    _find_exit,
+    run_backtest,
 )
 from forex_bot.market_data.models import Candle, SymbolSpecifications
 from forex_bot.strategy.signals import StrategyConfig

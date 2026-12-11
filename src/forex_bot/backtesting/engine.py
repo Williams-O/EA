@@ -1,4 +1,5 @@
 """Conservative OHLC backtester using bid candles and ask-side spread approximation."""
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -19,7 +20,7 @@ class BacktestCosts:
     def validate(self) -> None:
         values = (self.volume_lots, self.commission_per_lot_per_side,
                   self.swap_per_lot_per_day, self.slippage_price)
-        if any(value != value or value in (float("inf"), float("-inf")) for value in values):
+        if any(not math.isfinite(value) for value in values):
             raise ValueError("Backtest costs must be finite.")
         if self.volume_lots <= 0 or self.commission_per_lot_per_side < 0:
             raise ValueError("Volume must be positive and commission cannot be negative.")
