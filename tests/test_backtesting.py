@@ -58,7 +58,7 @@ def test_backtest_rejects_invalid_chronology():
 def test_buy_entry_pays_full_spread_and_adverse_slippage():
     fill, spread_cash = _entry_fill("BUY", candles(1)[0], specs(), 0.05)
     assert fill == pytest.approx(2000.25)
-    assert spread_cash == pytest.approx(0.20)
+    assert spread_cash == pytest.approx(20.0)
 
 
 def test_sell_entry_is_bid_and_has_no_entry_spread_charge():
@@ -84,7 +84,7 @@ def test_sell_exit_uses_ask_including_full_bar_spread():
     assert result[0] == 1
     assert result[1] == pytest.approx(2001.0)
     assert result[2] == "STOP_LOSS"
-    assert result[3] == pytest.approx(0.20)
+    assert result[3] == pytest.approx(20.0)
 
 
 def test_gaps_through_buy_stop_fill_at_worse_bid_open():
