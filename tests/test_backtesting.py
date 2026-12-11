@@ -106,7 +106,7 @@ def test_cost_configuration_rejects_non_finite_values():
 def test_backtest_does_not_use_pre_entry_movement_in_entry_bar_for_exit():
     # Signal is not generated in this flat fixture; exercise the execution boundary
     # directly: the entry bar's low/high must not be treated as post-entry history.
-    data = candles(3, high=2010.0, low=1990.0)
+    data = candles(3, high=2002.0, low=1998.0)
+    data[1] = Candle(data[1].timestamp, 2000.0, 2010.0, 1990.0, 2000.0, 100, 20, 0)
     result = _find_exit("BUY", data, 2, 1995.0, 2005.0, specs(), 0.0)
-    assert result is not None
-    assert result[0] == 2
+    assert result is None
