@@ -176,7 +176,9 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         risk = strategy.atr_stop_multiple * float(atr[cur])
         stop = entry - risk if direction == "BUY" else entry + risk
         target = entry + risk * strategy.reward_risk_ratio if direction == "BUY" else entry - risk * strategy.reward_risk_ratio
-        found = _find_exit(direction, data, index + 1, stop, target, specs, costs.slippage_price)
+        # Do not inspect the entry candle for exits: its OHLC includes price movement
+        # that may have happened before the next-bar-open entry. Begin on the following bar.
+        found = _find_exit(direction, data, index + 2, stop, target, specs, costs.slippage_price)
         if found is None:
             break
         exit_index, exit_price, reason, exit_spread_per_lot, slip_per_lot = found

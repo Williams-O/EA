@@ -2,8 +2,9 @@ name: Python research checks
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
   pull_request:
+    branches: ["main"]
 
 jobs:
   test-and-lint:
