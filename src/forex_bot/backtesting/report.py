@@ -2,7 +2,7 @@
 
 import math
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from .engine import BacktestResult
 
@@ -50,7 +50,7 @@ def build_performance_report(
     """
     if period_start.tzinfo is None or period_end.tzinfo is None:
         raise ValueError("Report period timestamps must be timezone-aware.")
-    start, end = period_start.astimezone(timezone.utc), period_end.astimezone(timezone.utc)
+    start, end = period_start.astimezone(UTC), period_end.astimezone(UTC)
     if end <= start:
         raise ValueError("period_end must be later than period_start.")
 
@@ -84,7 +84,7 @@ def build_performance_report(
     days = (end.date() - start.date()).days + 1
     daily_pnl = {start.date() + timedelta(days=i): 0.0 for i in range(days)}
     for trade in trades:
-        exit_day = trade.exit_time.astimezone(timezone.utc).date()
+        exit_day = trade.exit_time.astimezone(UTC).date()
         if exit_day in daily_pnl:
             daily_pnl[exit_day] += trade.net_profit
     balance = result.starting_balance
