@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import math
 import platform
@@ -84,7 +85,7 @@ def assess_data_quality(
     data = validate_candles(candles)
     gaps = missing = off_interval = 0
     if expected_bar_seconds is not None:
-        for previous, current in zip(data, data[1:]):
+        for previous, current in itertools.pairwise(data):
             delta = int((current.timestamp - previous.timestamp).total_seconds())
             if delta > expected_bar_seconds:
                 gaps += 1
