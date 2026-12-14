@@ -2,7 +2,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from forex_bot.backtesting.splits import SplitConfig, split_chronologically
+from forex_bot.backtesting.splits import (
+    SplitConfig,
+    split_chronologically,
+    split_on_timestamps,
+)
 from forex_bot.market_data.models import Candle
 
 
@@ -54,3 +58,35 @@ def test_split_rejects_duplicate_timestamps():
 def test_warmup_bars_must_be_non_negative_integer():
     with pytest.raises(ValueError, match="warmup_bars"):
         split_chronologically(make_candles(), SplitConfig(warmup_bars=-1))
+
+
+def test_explicit_utc_boundaries_can_be_shared_across_timeframes():
+    data = make_candles()
+    result = split_on_timestamps(
+        data,
+        development_end=data[60].timestamp,
+        validation_end=data[80].timestamp,
+        warmup_bars=300,
+    )
+    assert result.development.end_index == 60
+    assert result.validation.start_index == 60
+    assert result.validation.end_index == 80
+    assert result.out_of_sample.start_index == 80
+    assert len(result.validation.warmup_candles) == 60
+    assert len(result.out_of_sample.warmup_candles) == 80
+
+
+def test_explicit_split_rejects_naive_or_reversed_boundaries():
+    data = make_candles()
+    with pytest.raises(ValueError, match="timezone-aware"):
+        split_on_timestamps(
+            data,
+            development_end=datetime(2024, 1, 1, 5),
+            validation_end=data[80].timestamp,
+        )
+    with pytest.raises(ValueError, match="earlier"):
+        split_on_timestamps(
+            data,
+            development_end=data[80].timestamp,
+            validation_end=data[60].timestamp,
+        )
