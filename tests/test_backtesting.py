@@ -144,7 +144,8 @@ def test_unclosed_position_is_reported_and_marked_to_final_executable_price(monk
     result = run_backtest(
         data, specs(),
         strategy=StrategyConfig(minimum_closed_bars=300),
-        costs=BacktestCosts(volume_lots=0.01, commission_per_lot_per_side=3.0),
+        costs=BacktestCosts(volume_lots=0.01, commission_per_lot_per_side=3.0,
+                           slippage_price=0.05),
     )
 
     assert result.trades == ()
