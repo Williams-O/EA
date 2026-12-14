@@ -52,6 +52,7 @@ A backtest run is invalid unless every assumption below is recorded:
 - Commission: use the actual Lirunex account commission schedule for the account type. If it cannot be confirmed, report commission-excluded results separately and do not call them net results.
 - Swap: use broker-reported long/short swap rules and triple-rollover day if positions can cross rollover. The current backtester only has a simplified calendar-day swap approximation; it is not suitable for final net-performance claims. If actual rules cannot be modelled, explicitly label results as swap-excluded.
 - Slippage: run at least a zero-slippage baseline and adverse-slippage stress scenarios. Do not present the zero-slippage run alone as realistic execution.
+- Cost sensitivity: use the explicit scenario runner with caller-supplied baseline and stress cases. The spread multiplier scales recorded bar spread; commission, swap and slippage remain explicit per-scenario inputs. Never infer missing broker costs or call a scenario realistic without broker evidence.
 - Price value: convert price movement using broker-reported tick size and tick value, and record account currency and contract size.
 - Price-side convention: treat MT5 chart OHLC as bid-side prices; derive ask as bid + that bar's recorded spread_points × broker point size. Verify this convention against the selected broker/data feed before interpreting results.
 - Entry: BUY at next-bar ask open; SELL at next-bar bid open. Apply configured adverse slippage to the fill.
