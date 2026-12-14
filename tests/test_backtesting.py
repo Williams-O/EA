@@ -236,3 +236,36 @@ def test_flat_market_equity_curve_has_zero_drawdown():
                for point in result.equity_curve)
     assert result.mark_to_market_max_drawdown_cash == 0.0
     assert result.mark_to_market_max_drawdown_percent == 0.0
+
+
+
+def test_mark_to_market_drawdown_recovers_after_profitable_close(monkeypatch):
+    data = candles(320, spread=20, open_price=2000.0, high=2001.0,
+                   low=1998.0, close=1999.5)
+    data[303] = Candle(
+        data[303].timestamp, 2000.0, 2002.0, 1999.0, 2001.5, 100, 20, 0
+    )
+    count = len(data)
+
+    def fake_ema(values, period):
+        output = [1.0] * count
+        if period == 20:
+            output[300] = 2.0
+        return output
+
+    monkeypatch.setattr(engine, "ema", fake_ema)
+    monkeypatch.setattr(engine, "rsi_wilder", lambda values, period: [60.0] * count)
+    monkeypatch.setattr(engine, "atr_wilder", lambda values, period: [1.0] * count)
+    monkeypatch.setattr(
+        engine, "_find_exit",
+        lambda *args, **kwargs: (303, 2001.0, "TAKE_PROFIT", 0.0, 0.0),
+    )
+    result = run_backtest(
+        data, specs(), strategy=StrategyConfig(minimum_closed_bars=300),
+        costs=BacktestCosts(slippage_price=0.05),
+    )
+
+    assert result.trades
+    assert result.equity_curve[1].drawdown_cash > 0
+    assert result.equity_curve[3].drawdown_cash == 0
+    assert result.equity_curve[3].equity > result.starting_balance
