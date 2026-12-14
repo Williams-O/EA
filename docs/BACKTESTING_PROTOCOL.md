@@ -97,3 +97,32 @@ Passing these gates does not guarantee future performance. Demo forward testing 
 ## Run manifest
 
 Every run must preserve a machine-readable manifest containing at least: run ID, code revision, broker, server, symbol, account currency, symbol specifications, timeframe, UTC date range, data file hash, strategy version, split boundaries, spread source, commission, swap, slippage, execution assumptions, and software versions.
+
+
+## Reproducible run identity and data-quality diagnostics
+
+The backtesting package provides `build_run_manifest`, `candle_data_sha256`,
+`assess_data_quality`, and `manifest_to_json`. The manifest fingerprints the
+normalized candle sequence using UTC timestamps and exact floating-point
+representations, then hashes a canonical serialization of the complete run
+configuration. It records broker/server/account currency, broker symbol
+specifications, timeframe, strategy, cost assumptions (including spread
+multiplier), starting balance, evaluation start, code revision, software
+versions, and optional split configuration plus exact segment boundaries and
+warm-up context.
+
+The caller must supply broker identity, server, account currency, timeframe,
+and code revision. These values are not inferred. Set `expected_bar_seconds`
+to the timeframe interval to obtain gap diagnostics. Data-quality reporting
+counts zero tick-volume and zero-spread bars and estimates missing intervals.
+It does not repair, interpolate, or silently remove bars. Duplicate or
+out-of-order timestamps and invalid OHLC are rejected by the existing
+fail-closed candle validator. A zero spread or zero volume is flagged as an
+observation for review, not automatically declared invalid: feed semantics
+must be confirmed with the broker.
+
+A manifest hash proves identity of the supplied data/configuration, not that
+the source data is authentic or economically complete. Preserve the original
+broker export alongside the manifest. Session closures and holidays can
+produce legitimate gaps; diagnostics require human classification before
+excluding or imputing anything.
