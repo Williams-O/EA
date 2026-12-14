@@ -90,6 +90,7 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 
 - [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling.
 - [x] Document and regression-test executable-fill cost accounting: spread/slippage are embedded in fills and reported separately; commission/swap are deducted once.
+- [x] Expand execution regression coverage for BUY/SELL stop and target exits, adverse slippage, gap-through-stop fills, and closed-trade cost reconciliation without double-deducting spread/slippage.
 - [ ] Validate corrected bid/ask spread execution model and expanded exit/cost tests in CI.
 - [ ] Independently review mark-to-market curve reconciliation and compare bar-close drawdown with tick-level/intrabar data where available.
 - [x] Add chronological bar-close mark-to-market equity curve, floating P&L, peak equity and cash/percentage drawdown; retain closed-trade realized drawdown as a separately named metric.
