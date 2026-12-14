@@ -164,3 +164,75 @@ def test_unclosed_position_is_reported_and_marked_to_final_executable_price(monk
     assert result.ending_equity == pytest.approx(
         result.ending_balance + result.open_position.unrealized_net_profit
     )
+
+
+
+def test_mark_to_market_curve_captures_open_buy_floating_loss_and_final_equity(monkeypatch):
+    data = candles(320, spread=20, open_price=2000.0, high=2001.0,
+                   low=1998.0, close=1999.5)
+    count = len(data)
+
+    def fake_ema(values, period):
+        output = [1.0] * count
+        if period == 20:
+            output[300] = 2.0
+        return output
+
+    monkeypatch.setattr(engine, "ema", fake_ema)
+    monkeypatch.setattr(engine, "rsi_wilder", lambda values, period: [60.0] * count)
+    monkeypatch.setattr(engine, "atr_wilder", lambda values, period: [1.0] * count)
+    monkeypatch.setattr(engine, "_find_exit", lambda *args, **kwargs: None)
+    result = run_backtest(
+        data, specs(), strategy=StrategyConfig(minimum_closed_bars=300),
+        costs=BacktestCosts(commission_per_lot_per_side=3.0, slippage_price=0.05),
+    )
+
+    assert len(result.equity_curve) == len(data) - 300
+    assert result.equity_curve[1].unrealized_net_profit < 0
+    assert result.mark_to_market_max_drawdown_cash > 0
+    assert result.equity_curve[-1].equity == pytest.approx(result.ending_equity)
+    assert result.equity_curve[-1].drawdown_cash == pytest.approx(
+        result.mark_to_market_max_drawdown_cash
+    )
+
+
+def test_mark_to_market_open_sell_uses_ask_side_close(monkeypatch):
+    data = candles(320, spread=20, open_price=2000.0, high=2001.0,
+                   low=1999.0, close=2000.5)
+    count = len(data)
+
+    def fake_ema(values, period):
+        output = [1.0] * count
+        if period == 20:
+            output = [2.0] * count
+            output[300] = 0.5
+        if period == 200:
+            output = [2001.0] * count
+        return output
+
+    monkeypatch.setattr(engine, "ema", fake_ema)
+    monkeypatch.setattr(engine, "rsi_wilder", lambda values, period: [40.0] * count)
+    monkeypatch.setattr(engine, "atr_wilder", lambda values, period: [1.0] * count)
+    monkeypatch.setattr(engine, "_find_exit", lambda *args, **kwargs: None)
+    result = run_backtest(
+        data, specs(), strategy=StrategyConfig(minimum_closed_bars=300),
+        costs=BacktestCosts(slippage_price=0.05),
+    )
+
+    assert result.open_position is not None
+    assert result.open_position.direction == "SELL"
+    assert result.equity_curve[-1].unrealized_net_profit < 0
+    assert result.open_position.mark_price == pytest.approx(
+        data[-1].close + 0.20 + 0.05
+    )
+
+
+def test_flat_market_equity_curve_has_zero_drawdown():
+    result = run_backtest(
+        candles(), specs(), strategy=StrategyConfig(minimum_closed_bars=300)
+    )
+    assert result.equity_curve
+    assert all(point.equity == pytest.approx(result.starting_balance)
+               for point in result.equity_curve)
+    assert result.mark_to_market_max_drawdown_cash == 0.0
+    assert result.mark_to_market_max_drawdown_percent == 0.0
