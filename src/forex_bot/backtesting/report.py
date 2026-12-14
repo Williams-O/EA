@@ -26,8 +26,10 @@ class PerformanceReport:
     commission: float
     swap: float
     slippage: float
-    max_drawdown_cash: float
-    max_drawdown_percent: float
+    realized_max_drawdown_cash: float
+    realized_max_drawdown_percent: float
+    mark_to_market_max_drawdown_cash: float
+    mark_to_market_max_drawdown_percent: float
     max_consecutive_wins: int
     max_consecutive_losses: int
     average_holding_hours: float
@@ -49,7 +51,9 @@ def build_performance_report(
     Daily Sharpe is based on daily realized equity returns, with zero-return
     days included. It is omitted when fewer than two daily observations exist
     or daily volatility is zero. It is not a substitute for mark-to-market
-    intraday risk statistics.
+    intraday risk statistics. The report separately exposes closed-trade realized drawdown
+    and bar-close mark-to-market drawdown; the latter is based on executable-side
+    candle-close marks and remains an OHLC approximation.
     """
     if period_start.tzinfo is None or period_end.tzinfo is None:
         raise ValueError("Report period timestamps must be timezone-aware.")
@@ -124,8 +128,10 @@ def build_performance_report(
         commission=result.commission,
         swap=result.swap,
         slippage=result.slippage,
-        max_drawdown_cash=result.max_drawdown_cash,
-        max_drawdown_percent=result.max_drawdown_percent,
+        realized_max_drawdown_cash=result.max_drawdown_cash,
+        realized_max_drawdown_percent=result.max_drawdown_percent,
+        mark_to_market_max_drawdown_cash=result.mark_to_market_max_drawdown_cash,
+        mark_to_market_max_drawdown_percent=result.mark_to_market_max_drawdown_percent,
         max_consecutive_wins=max_wins,
         max_consecutive_losses=max(max_losses, result.max_consecutive_losses),
         average_holding_hours=holding_seconds / len(trades) / 3600.0 if trades else 0.0,
