@@ -22,6 +22,10 @@ def test_splits_are_chronological_non_overlapping_and_cover_all_bars():
     assert result.development.end_index == result.validation.start_index
     assert result.validation.end_index == result.out_of_sample.start_index
     assert result.development.end_time < result.validation.start_time
+    assert result.validation.warmup_candles == result.development.candles
+    assert result.out_of_sample.warmup_candles == (
+        result.development.candles + result.validation.candles
+    )
     assert result.validation.end_time < result.out_of_sample.start_time
     assert sum(map(len, (
         result.development.candles,
@@ -45,3 +49,8 @@ def test_split_rejects_duplicate_timestamps():
     data[50] = data[49]
     with pytest.raises(ValueError, match="strictly increasing"):
         split_chronologically(data)
+
+
+def test_warmup_bars_must_be_non_negative_integer():
+    with pytest.raises(ValueError, match="warmup_bars"):
+        split_chronologically(make_candles(), SplitConfig(warmup_bars=-1))
