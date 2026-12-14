@@ -244,8 +244,23 @@ def test_reported_gross_and_costs_reconcile_to_net_pnl(
     )
     assert len(result.trades) == 1
     trade = result.trades[0]
+    # Independent expected values for both directions:
+    # 0.20 spread + 0.10 round-trip slippage + 0.07 round-trip commission.
+    # Frictionless price movement is 6.25; executable P&L is 5.95;
+    # net P&L after all costs is 5.88.
+    assert trade.gross_profit == pytest.approx(6.25)
+    assert trade.spread_cost == pytest.approx(0.20)
+    assert trade.slippage == pytest.approx(0.10)
+    assert trade.commission == pytest.approx(0.07)
+    assert trade.swap == pytest.approx(0.0)
+    assert trade.net_profit == pytest.approx(5.88)
+
+    assert result.gross_profit == pytest.approx(6.25)
+    assert result.spread_cost == pytest.approx(0.20)
+    assert result.slippage == pytest.approx(0.10)
+    assert result.commission == pytest.approx(0.07)
+    assert result.swap == pytest.approx(0.0)
+    assert result.net_profit == pytest.approx(5.88)
+    assert result.ending_balance == pytest.approx(10_005.88)
     total_costs = trade.spread_cost + trade.slippage + trade.commission + trade.swap
     assert trade.gross_profit - total_costs == pytest.approx(trade.net_profit)
-    assert result.gross_profit - (
-        result.spread_cost + result.slippage + result.commission + result.swap
-    ) == pytest.approx(result.net_profit)
