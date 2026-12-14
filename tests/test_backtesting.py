@@ -321,3 +321,35 @@ def test_closed_trade_cost_reconciliation_does_not_double_deduct_spread_or_slipp
         result.starting_balance + trade.net_profit
     )
     assert result.equity_curve[-1].balance == pytest.approx(result.ending_balance)
+
+
+
+def test_buy_take_profit_exit_uses_bid_and_adverse_slippage():
+    data = candles(3, high=2005.0, low=1999.0)
+    result = _find_exit("BUY", data, 1, 1990.0, 2004.0, specs(), 0.05)
+    assert result is not None
+    assert result[1] == pytest.approx(2003.95)
+    assert result[2] == "TAKE_PROFIT"
+    assert result[3] == 0.0
+    assert result[4] == pytest.approx(10.0)
+
+
+def test_sell_take_profit_exit_uses_ask_and_adverse_slippage():
+    data = candles(3, spread=20, high=2001.0, low=1999.0)
+    result = _find_exit("SELL", data, 1, 2010.0, 1999.5, specs(), 0.05)
+    assert result is not None
+    assert result[1] == pytest.approx(1999.55)
+    assert result[2] == "TAKE_PROFIT"
+    assert result[3] == pytest.approx(20.0)
+    assert result[4] == pytest.approx(10.0)
+
+
+def test_gap_through_sell_stop_fills_at_worse_ask_open():
+    data = candles(3, spread=20, open_price=2001.5, high=2003.0,
+                   low=2001.0, close=2002.0)
+    result = _find_exit("SELL", data, 1, 2001.5, 1990.0, specs(), 0.05)
+    assert result is not None
+    assert result[1] == pytest.approx(2001.75)
+    assert result[2] == "STOP_LOSS"
+    assert result[3] == pytest.approx(20.0)
+    assert result[4] == pytest.approx(10.0)
