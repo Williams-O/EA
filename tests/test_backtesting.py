@@ -101,3 +101,23 @@ def test_gaps_through_buy_stop_fill_at_worse_bid_open():
 def test_cost_configuration_rejects_non_finite_values():
     with pytest.raises(ValueError, match="finite"):
         BacktestCosts(slippage_price=float("nan")).validate()
+
+
+def test_backtest_evaluation_window_requires_aware_exact_candle_timestamp():
+    data = candles()
+    config = StrategyConfig(minimum_closed_bars=300)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        run_backtest(data, specs(), strategy=config,
+                     evaluation_start_time=datetime(2024, 1, 2))
+    with pytest.raises(ValueError, match="match a candle"):
+        run_backtest(data, specs(), strategy=config,
+                     evaluation_start_time=datetime(2025, 1, 1, tzinfo=UTC))
+
+
+def test_backtest_accepts_split_evaluation_start_after_warmup():
+    data = candles()
+    result = run_backtest(
+        data, specs(), strategy=StrategyConfig(minimum_closed_bars=300),
+        evaluation_start_time=data[310].timestamp,
+    )
+    assert result.trades == ()
