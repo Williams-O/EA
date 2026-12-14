@@ -16,16 +16,22 @@ class BacktestCosts:
     commission_per_lot_per_side: float = 0.0
     swap_per_lot_per_day: float = 0.0
     slippage_price: float = 0.0
+    spread_multiplier: float = 1.0
 
     def validate(self) -> None:
         values = (self.volume_lots, self.commission_per_lot_per_side,
-                  self.swap_per_lot_per_day, self.slippage_price)
+                  self.swap_per_lot_per_day, self.slippage_price,
+                  self.spread_multiplier)
         if any(not math.isfinite(value) for value in values):
             raise ValueError("Backtest costs must be finite.")
         if self.volume_lots <= 0 or self.commission_per_lot_per_side < 0:
             raise ValueError("Volume must be positive and commission cannot be negative.")
-        if self.swap_per_lot_per_day < 0 or self.slippage_price < 0:
-            raise ValueError("Swap cost and slippage must be non-negative.")
+        if (
+            self.swap_per_lot_per_day < 0
+            or self.slippage_price < 0
+            or self.spread_multiplier < 0
+        ):
+            raise ValueError("Swap, slippage and spread multiplier must be non-negative.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,26 +122,32 @@ def _cash_value(distance: float, specs: SymbolSpecifications, lots: float) -> fl
     return distance / specs.trade_tick_size * specs.trade_tick_value * lots
 
 
-def _spread(bar: Candle, specs: SymbolSpecifications) -> float:
-    return bar.spread_points * specs.point
+def _spread(
+    bar: Candle, specs: SymbolSpecifications, multiplier: float = 1.0
+) -> float:
+    return bar.spread_points * specs.point * multiplier
 
 
-def _entry_fill(direction: str, bar: Candle, specs: SymbolSpecifications,
-                slippage: float) -> tuple[float, float]:
+def _entry_fill(
+    direction: str, bar: Candle, specs: SymbolSpecifications,
+    slippage: float, spread_multiplier: float = 1.0,
+) -> tuple[float, float]:
     """BUY at ask; SELL at bid. Return actual fill and spread cost per lot."""
-    spread = _spread(bar, specs)
+    spread = _spread(bar, specs, spread_multiplier)
     if direction == "BUY":
         return bar.open + spread + slippage, _cash_value(spread, specs, 1.0)
     return bar.open - slippage, 0.0
 
 
-def _find_exit(direction: str, bars: list[Candle], start: int, stop: float,
-               target: float, specs: SymbolSpecifications, slippage: float
-               ) -> tuple[int, float, str, float, float] | None:
+def _find_exit(
+    direction: str, bars: list[Candle], start: int, stop: float,
+    target: float, specs: SymbolSpecifications, slippage: float,
+    spread_multiplier: float = 1.0,
+) -> tuple[int, float, str, float, float] | None:
     """BUY exits at bid; SELL exits at ask. Stop wins same-bar ambiguity."""
     for index in range(start, len(bars)):
         bar = bars[index]
-        spread = _spread(bar, specs)
+        spread = _spread(bar, specs, spread_multiplier)
         if direction == "BUY":
             # Bid OHLC: a long position is liquidated directly at bid.
             stop_hit, target_hit = bar.low <= stop, bar.high >= target
@@ -201,7 +213,7 @@ def _build_equity_curve(
                 entry_time = active.entry_time
                 commission = active.commission
         if active_direction is not None and entry_time is not None:
-            spread = _spread(bar, specs)
+            spread = _spread(bar, specs, costs.spread_multiplier)
             mark = (
                 bar.close - costs.slippage_price
                 if active_direction == "BUY"
@@ -283,15 +295,20 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
             continue
 
         entry_bar = data[index + 1]
-        entry, entry_spread_per_lot = _entry_fill(direction, entry_bar, specs, costs.slippage_price)
+        entry, entry_spread_per_lot = _entry_fill(
+            direction, entry_bar, specs, costs.slippage_price, costs.spread_multiplier
+        )
         risk = strategy.atr_stop_multiple * float(atr[cur])
         stop = entry - risk if direction == "BUY" else entry + risk
         target = entry + risk * strategy.reward_risk_ratio if direction == "BUY" else entry - risk * strategy.reward_risk_ratio
-        found = _find_exit(direction, data, index + 1, stop, target, specs, costs.slippage_price)
+        found = _find_exit(
+            direction, data, index + 1, stop, target, specs,
+            costs.slippage_price, costs.spread_multiplier,
+        )
         if found is None:
             # Do not silently discard a position still open at the end of history.
             final_bar = data[-1]
-            final_spread = _spread(final_bar, specs)
+            final_spread = _spread(final_bar, specs, costs.spread_multiplier)
             if direction == "BUY":
                 mark_price = final_bar.close - costs.slippage_price
                 exit_spread_per_lot = 0.0
