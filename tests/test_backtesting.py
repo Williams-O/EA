@@ -199,3 +199,53 @@ def test_signal_to_entry_to_exit_uses_next_bar_and_correct_price_side(
     assert trade.entry_price == pytest.approx(expected_entry)
     assert trade.exit_price == pytest.approx(expected_exit)
     assert trade.exit_reason == "TAKE_PROFIT"
+
+
+
+@pytest.mark.parametrize(
+    ("direction", "fast_value", "trend_value", "rsi_value", "exit_high", "exit_low"),
+    [
+        ("BUY", 2001.0, 1990.0, 60.0, 2007.0, 1999.0),
+        ("SELL", 1999.0, 2010.0, 40.0, 2001.0, 1993.5),
+    ],
+)
+def test_reported_gross_and_costs_reconcile_to_net_pnl(
+    monkeypatch, direction, fast_value, trend_value, rsi_value, exit_high, exit_low,
+):
+    data = candles(303, high=2002.0, low=1998.0)
+    data[301] = Candle(data[301].timestamp, 2000.0, 2010.0, 1990.0, 2000.0, 100, 20, 0)
+    data[302] = Candle(
+        data[302].timestamp, 2000.0, exit_high, exit_low, 2000.0, 100, 20, 0,
+    )
+
+    def controlled_ema(values, period):
+        result = [2000.0] * len(values)
+        if period == 20:
+            result[300] = fast_value
+        elif period == 50:
+            result[300] = 2000.0
+        elif period == 200:
+            result[300] = trend_value
+        return result
+
+    monkeypatch.setattr(backtesting_engine, "ema", controlled_ema)
+    monkeypatch.setattr(
+        backtesting_engine, "rsi_wilder",
+        lambda values, period: [rsi_value if i == 300 else 50.0 for i in range(len(values))],
+    )
+    monkeypatch.setattr(backtesting_engine, "atr_wilder", lambda values, period: [2.0] * len(values))
+
+    result = run_backtest(
+        data, specs(), strategy=StrategyConfig(minimum_closed_bars=300),
+        costs=BacktestCosts(
+            volume_lots=0.01, commission_per_lot_per_side=3.5,
+            swap_per_lot_per_day=0.0, slippage_price=0.05,
+        ),
+    )
+    assert len(result.trades) == 1
+    trade = result.trades[0]
+    total_costs = trade.spread_cost + trade.slippage + trade.commission + trade.swap
+    assert trade.gross_profit - total_costs == pytest.approx(trade.net_profit)
+    assert result.gross_profit - (
+        result.spread_cost + result.slippage + result.commission + result.swap
+    ) == pytest.approx(result.net_profit)

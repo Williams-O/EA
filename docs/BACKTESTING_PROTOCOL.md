@@ -56,7 +56,7 @@ A backtest run is invalid unless every assumption below is recorded:
 - Price-side convention: treat MT5 chart OHLC as bid-side prices; derive ask as bid + that bar's recorded spread_points × broker point size. Verify this convention against the selected broker/data feed before interpreting results.
 - Entry: BUY at next-bar ask open; SELL at next-bar bid open. Apply configured adverse slippage to the fill.
 - Exits: BUY positions are liquidated against bid OHLC; SELL positions are liquidated against ask OHLC (bid OHLC plus that bar's spread). Apply adverse slippage to exit fills.
-- Spread and slippage are embedded in executable fills and must be reported separately without deducting them twice. Commission and swap are additional deductions.
+- Report gross P&L before execution costs. Spread and slippage are embedded in executable fills, itemized separately, and deducted exactly once in the gross-to-net bridge. Commission and swap are additional deductions. Automated tests must assert that gross P&L less all four cost categories reconciles to net P&L.
 - Gap through stop: assume the worse available next-bar open rather than the requested stop price.
 - If a position remains open when the historical sample ends, liquidate it at the final completed bar close using the executable side (BUY at bid; SELL at bid plus recorded spread) and configured adverse slippage. Label the exit `END_OF_DATA`; do not silently omit the position. This is an end-of-sample accounting convention, not a strategy exit signal.
 - If stop and target are both touched within the same OHLC bar and tick ordering is unavailable, assume the stop was hit first (conservative rule).

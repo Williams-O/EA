@@ -144,9 +144,10 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
                  starting_balance: float = 10_000.0) -> BacktestResult:
     """Simulate one position at a time from bid OHLC and bar-level spread.
 
-    Entry: BUY at ask, SELL at bid. Exit: BUY at bid, SELL at ask. Spread and
-    slippage are embedded in executable fills and reported separately, not
-    deducted twice. Commission and simplified calendar-day swap are deducted.
+    Entry: BUY at ask, SELL at bid. Exit: BUY at bid, SELL at ask. Gross P&L
+    is reported before spread, slippage, commission and swap; net P&L deducts
+    each cost exactly once. Spread/slippage are embedded in fills and also
+    itemized for reporting. Swap remains a simplified calendar-day estimate.
     This is an OHLC approximation, not tick-level execution simulation.
     """
     strategy, costs = strategy or StrategyConfig(), costs or BacktestCosts()
@@ -204,13 +205,17 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         exit_index, exit_price, reason, exit_spread_per_lot, slip_per_lot = found
 
         price_move = exit_price - entry if direction == "BUY" else entry - exit_price
-        gross = _cash_value(price_move, specs, costs.volume_lots)
+        filled_pnl = _cash_value(price_move, specs, costs.volume_lots)
         spread_cash = (entry_spread_per_lot + exit_spread_per_lot) * costs.volume_lots
         slippage_cash = slip_per_lot * costs.volume_lots
+        # Executable fills already include spread and slippage. Add those
+        # amounts back to obtain pre-cost gross P&L, then deduct every cost
+        # once below so the reported P&L bridge reconciles exactly.
+        gross = filled_pnl + spread_cash + slippage_cash
         commission = 2.0 * costs.commission_per_lot_per_side * costs.volume_lots
         held_days = max(0, (data[exit_index].timestamp.date() - entry_bar.timestamp.date()).days)
         swap = held_days * costs.swap_per_lot_per_day * costs.volume_lots
-        net = gross - commission - swap
+        net = gross - spread_cash - slippage_cash - commission - swap
         risk_cash = _cash_value(risk, specs, costs.volume_lots)
         trades.append(Trade(
             direction, data[index].timestamp, entry_bar.timestamp, data[exit_index].timestamp,
