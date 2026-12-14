@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-import forex_bot.backtesting.engine as engine
+from forex_bot.backtesting import engine
 from forex_bot.backtesting.engine import (
     BacktestCosts,
     _entry_fill,
