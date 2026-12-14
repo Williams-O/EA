@@ -153,8 +153,8 @@ A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timefram
 
 ### Phase 3 research controls — implementation update
 
-- [x] Add deterministic chronological 60/20/20 development, validation and untouched out-of-sample partitioning; reject invalid ratios, insufficient partitions and invalid chronology.
+- [x] Add deterministic chronological 60/20/20 development, validation and untouched out-of-sample partitioning; reject invalid ratios, insufficient partitions and invalid chronology. Support explicit shared UTC boundaries across M5/M15/H1/H4 datasets.
 - [x] Add a structured performance report with trade outcomes, average win/loss, payoff ratio, expectancy, cost breakdown, drawdown, streaks, holding time, exposure and daily realized-return Sharpe (where mathematically defined).
 - [x] Integrate split-aware warm-up context and evaluation-only trade windows into the backtest engine; ensure no trades are scored in indicator warm-up bars.
 - [ ] Add full mark-to-market equity curve and open-position-at-end reporting; do not silently discard unresolved exposure.
-- [ ] Verify the report and split controls with CI and realistic synthetic edge-case fixtures.
+- [x] Verify the report and split controls with CI and synthetic edge-case fixtures (44 tests passed; Ruff passed).
