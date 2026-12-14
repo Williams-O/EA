@@ -353,3 +353,29 @@ def test_gap_through_sell_stop_fills_at_worse_ask_open():
     assert result[2] == "STOP_LOSS"
     assert result[3] == pytest.approx(20.0)
     assert result[4] == pytest.approx(10.0)
+
+
+
+def test_spread_multiplier_scales_buy_entry_fill_and_diagnostic_cost():
+    fill, spread_cash = _entry_fill(
+        "BUY", candles(1)[0], specs(), 0.05, spread_multiplier=2.0
+    )
+    assert fill == pytest.approx(2000.45)
+    assert spread_cash == pytest.approx(40.0)
+
+
+def test_spread_multiplier_scales_sell_ask_exit():
+    data = candles(3, spread=20, high=2000.9, low=1999.0)
+    result = _find_exit(
+        "SELL", data, 1, 2001.1, 1998.5, specs(), 0.05,
+        spread_multiplier=2.0,
+    )
+    assert result is not None
+    assert result[1] == pytest.approx(2001.15)
+    assert result[2] == "STOP_LOSS"
+    assert result[3] == pytest.approx(40.0)
+
+
+def test_cost_configuration_rejects_negative_spread_multiplier():
+    with pytest.raises(ValueError, match="spread multiplier"):
+        BacktestCosts(spread_multiplier=-0.1).validate()
