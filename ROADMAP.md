@@ -162,3 +162,12 @@ A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timefram
 - [x] Integrate split-aware warm-up context and evaluation-only trade windows into the backtest engine; ensure no trades are scored in indicator warm-up bars.
 - [x] Add bar-by-bar (bar-close) mark-to-market equity curve and drawdown, including open-position floating P&L and explicit OHLC limitations; do not silently discard unresolved exposure.
 - [x] Verify the report and split controls with CI and synthetic edge-case fixtures (44 tests passed; Ruff passed).
+
+
+### Reproducibility and data-quality controls — implementation update
+
+- [x] Add deterministic SHA-256 fingerprints for normalized UTC candle histories and canonical run manifests.
+- [x] Record broker/server/account currency, symbol specifications, timeframe, strategy, exact costs, evaluation window, starting balance, code revision and software versions.
+- [x] Record chronological split boundaries, indices and warm-up context when split results are supplied.
+- [x] Add non-mutating diagnostics for interval gaps, estimated missing bars, zero tick-volume bars and zero-spread bars; reject duplicate/out-of-order timestamps and invalid OHLC.
+- [ ] Export and archive manifests beside original Lirunex MT5 history files; independently verify source-file hashes and broker metadata before interpreting results.
