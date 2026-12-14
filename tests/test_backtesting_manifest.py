@@ -90,7 +90,7 @@ def test_manifest_records_exact_split_boundaries_and_warmup():
 def test_quality_report_counts_gaps_zero_volume_and_zero_spread():
     data = _candles(5)
     data[1] = replace(data[1], tick_volume=0, spread_points=0)
-    data[3] = replace(data[3], timestamp=data[3].timestamp + timedelta(minutes=10))
+    data[3:] = [replace(c, timestamp=c.timestamp + timedelta(minutes=10)) for c in data[3:]]
     report = assess_data_quality(data, expected_bar_seconds=300)
     assert report.candle_count == 5
     assert report.missing_tick_volume_bars == 1
