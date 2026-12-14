@@ -153,6 +153,13 @@ def test_unclosed_position_is_reported_and_marked_to_final_executable_price(monk
     assert result.open_position.direction == "BUY"
     assert result.open_position.mark_time == data[-1].timestamp
     assert result.open_position.mark_price == pytest.approx(2000.45)
+    # The executable prices already include entry/exit spread and slippage.
+    # These fields are a diagnostic breakdown and must not be deducted again.
+    assert result.open_position.unrealized_gross_profit == pytest.approx(0.20)
+    assert result.open_position.estimated_exit_spread_cost == pytest.approx(0.20)
+    assert result.open_position.estimated_round_trip_commission == pytest.approx(0.06)
+    assert result.open_position.estimated_exit_slippage == pytest.approx(0.10)
+    assert result.open_position.unrealized_net_profit == pytest.approx(0.14)
     assert result.ending_balance == pytest.approx(result.starting_balance)
     assert result.ending_equity == pytest.approx(
         result.ending_balance + result.open_position.unrealized_net_profit
