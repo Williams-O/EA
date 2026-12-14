@@ -2,10 +2,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from forex_bot.backtesting import engine as backtesting_engine
 from forex_bot.backtesting.engine import (
     BacktestCosts,
-    _entry_fill,
     _end_of_data_exit,
+    _entry_fill,
     _find_exit,
     run_backtest,
 )
@@ -113,7 +114,6 @@ def test_backtest_does_not_use_pre_entry_movement_in_entry_bar_for_exit():
     assert result is None
 
 
-
 @pytest.mark.parametrize(
     ("direction", "expected_price", "expected_spread"),
     [
@@ -140,3 +140,62 @@ def test_backtest_rejects_non_finite_or_non_positive_starting_balance(balance):
             strategy=StrategyConfig(minimum_closed_bars=300),
             starting_balance=balance,
         )
+
+
+@pytest.mark.parametrize(
+    ("direction", "fast_value", "trend_value", "rsi_value", "exit_high", "exit_low",
+     "expected_entry", "expected_exit"),
+    [
+        ("BUY", 2001.0, 1990.0, 60.0, 2007.0, 1999.0, 2000.2, 2006.2),
+        ("SELL", 1999.0, 2010.0, 40.0, 2001.0, 1993.5, 1999.8, 1993.8),
+    ],
+)
+def test_signal_to_entry_to_exit_uses_next_bar_and_correct_price_side(
+    monkeypatch, direction, fast_value, trend_value, rsi_value,
+    exit_high, exit_low, expected_entry, expected_exit,
+):
+    data = candles(303, high=2002.0, low=1998.0)
+    # Deliberately make the entry candle's range cross both protective levels.
+    # It must not be used because the entry occurs at that candle's open.
+    data[301] = Candle(
+        data[301].timestamp, 2000.0, 2010.0, 1990.0, 2000.0, 100, 20, 0,
+    )
+    data[302] = Candle(
+        data[302].timestamp, 2000.0, exit_high, exit_low, 2000.0, 100, 20, 0,
+    )
+
+    def controlled_ema(values, period):
+        result = [2000.0] * len(values)
+        if period == 20:
+            result[300] = fast_value
+        elif period == 50:
+            result[300] = 2000.0
+        elif period == 200:
+            result[300] = trend_value
+        return result
+
+    def controlled_rsi(values, period):
+        result = [50.0] * len(values)
+        result[300] = rsi_value
+        return result
+
+    def controlled_atr(values, period):
+        return [2.0] * len(values)
+
+    monkeypatch.setattr(backtesting_engine, "ema", controlled_ema)
+    monkeypatch.setattr(backtesting_engine, "rsi_wilder", controlled_rsi)
+    monkeypatch.setattr(backtesting_engine, "atr_wilder", controlled_atr)
+
+    result = run_backtest(
+        data, specs(), strategy=StrategyConfig(minimum_closed_bars=300),
+    )
+
+    assert len(result.trades) == 1
+    trade = result.trades[0]
+    assert trade.direction == direction
+    assert trade.signal_time == data[300].timestamp
+    assert trade.entry_time == data[301].timestamp
+    assert trade.exit_time == data[302].timestamp
+    assert trade.entry_price == pytest.approx(expected_entry)
+    assert trade.exit_price == pytest.approx(expected_exit)
+    assert trade.exit_reason == "TAKE_PROFIT"
