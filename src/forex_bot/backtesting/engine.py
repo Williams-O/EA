@@ -181,12 +181,15 @@ def _build_equity_curve(
         entry_price = 0.0
         entry_time = None
         commission = swap = 0.0
-        if open_position is not None and open_position.entry_time <= bar.timestamp:
-            if not any(t.entry_time <= bar.timestamp < t.exit_time for t in trades):
-                active_direction = open_position.direction
-                entry_price = open_position.entry_price
-                entry_time = open_position.entry_time
-                commission = open_position.estimated_round_trip_commission
+        if (
+            open_position is not None
+            and open_position.entry_time <= bar.timestamp
+            and not any(t.entry_time <= bar.timestamp < t.exit_time for t in trades)
+        ):
+            active_direction = open_position.direction
+            entry_price = open_position.entry_price
+            entry_time = open_position.entry_time
+            commission = open_position.estimated_round_trip_commission
         if active_direction is None:
             active = next(
                 (t for t in trades if t.entry_time <= bar.timestamp < t.exit_time),
