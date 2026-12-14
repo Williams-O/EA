@@ -9,8 +9,8 @@ from forex_bot.backtesting.manifest import (
     candle_data_sha256,
     manifest_to_json,
 )
-from forex_bot.backtesting.splits import SplitConfig, split_chronologically
 from forex_bot.backtesting.engine import BacktestCosts
+from forex_bot.backtesting.splits import SplitConfig, split_chronologically
 from forex_bot.market_data.models import Candle, SymbolSpecifications
 from forex_bot.strategy.signals import StrategyConfig
 
