@@ -89,6 +89,7 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 ## Phase 3 — Backtesting and validation
 
 - [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling.
+- [x] Document and regression-test executable-fill cost accounting: spread/slippage are embedded in fills and reported separately; commission/swap are deducted once.
 - [ ] Validate corrected bid/ask spread execution model and expanded exit/cost tests in CI.
 - [ ] Add full equity-curve drawdown, Sharpe ratio, exposure and complete run-manifest reporting.
 - [x] Define a reproducible historical-data, execution-cost and validation protocol in docs/BACKTESTING_PROTOCOL.md.
