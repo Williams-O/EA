@@ -5,6 +5,7 @@ import pytest
 from forex_bot.backtesting.engine import (
     BacktestCosts,
     _entry_fill,
+    _end_of_data_exit,
     _find_exit,
     run_backtest,
 )
@@ -110,3 +111,32 @@ def test_backtest_does_not_use_pre_entry_movement_in_entry_bar_for_exit():
     data[1] = Candle(data[1].timestamp, 2000.0, 2010.0, 1990.0, 2000.0, 100, 20, 0)
     result = _find_exit("BUY", data, 2, 1995.0, 2005.0, specs(), 0.0)
     assert result is None
+
+
+
+@pytest.mark.parametrize(
+    ("direction", "expected_price", "expected_spread"),
+    [
+        ("BUY", 2000.0, 0.0),
+        ("SELL", 2000.2, 20.0),
+    ],
+)
+def test_unclosed_position_is_liquidated_at_final_close(
+    direction, expected_price, expected_spread
+):
+    bar = candles(1, spread=20)[0]
+    result = _end_of_data_exit(direction, bar, 0, specs(), 0.0)
+    assert result[0] == 0
+    assert result[1] == pytest.approx(expected_price)
+    assert result[2] == "END_OF_DATA"
+    assert result[3] == pytest.approx(expected_spread)
+
+
+@pytest.mark.parametrize("balance", [float("nan"), float("inf"), -float("inf"), 0.0, -1.0])
+def test_backtest_rejects_non_finite_or_non_positive_starting_balance(balance):
+    with pytest.raises(ValueError, match="finite and positive"):
+        run_backtest(
+            candles(), specs(),
+            strategy=StrategyConfig(minimum_closed_bars=300),
+            starting_balance=balance,
+        )

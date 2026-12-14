@@ -123,6 +123,21 @@ def _find_exit(direction: str, bars: list[Candle], start: int, stop: float,
     return None
 
 
+def _end_of_data_exit(direction: str, bar: Candle, index: int,
+                      specs: SymbolSpecifications, slippage: float
+                      ) -> tuple[int, float, str, float, float]:
+    """Liquidate an unclosed position at the final completed bar close."""
+    spread = _spread(bar, specs)
+    if direction == "BUY":
+        fill = bar.close - slippage  # Long positions close against bid.
+        spread_cost = 0.0
+    else:
+        fill = bar.close + spread + slippage  # Short positions close against ask.
+        spread_cost = _cash_value(spread, specs, 1.0)
+    return (index, fill, "END_OF_DATA", spread_cost,
+            _cash_value(2.0 * slippage, specs, 1.0))
+
+
 def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
                  strategy: StrategyConfig | None = None,
                  costs: BacktestCosts | None = None,
@@ -138,8 +153,8 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
     strategy.validate()
     costs.validate()
     specs.validate()
-    if not starting_balance > 0:
-        raise ValueError("starting_balance must be positive.")
+    if not math.isfinite(starting_balance) or starting_balance <= 0:
+        raise ValueError("starting_balance must be finite and positive.")
     if costs.volume_lots < specs.volume_min or costs.volume_lots > specs.volume_max:
         raise ValueError("Backtest volume is outside broker minimum/maximum.")
     steps = costs.volume_lots / specs.volume_step
@@ -180,7 +195,12 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         # that may have happened before the next-bar-open entry. Begin on the following bar.
         found = _find_exit(direction, data, index + 2, stop, target, specs, costs.slippage_price)
         if found is None:
-            break
+            # Do not silently discard a live position at the end of the sample.
+            # Mark it as liquidated at the final completed bar close, using the
+            # executable side and configured adverse slippage.
+            found = _end_of_data_exit(
+                direction, data[-1], len(data) - 1, specs, costs.slippage_price,
+            )
         exit_index, exit_price, reason, exit_spread_per_lot, slip_per_lot = found
 
         price_move = exit_price - entry if direction == "BUY" else entry - exit_price

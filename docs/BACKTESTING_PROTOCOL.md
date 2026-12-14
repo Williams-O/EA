@@ -58,6 +58,7 @@ A backtest run is invalid unless every assumption below is recorded:
 - Exits: BUY positions are liquidated against bid OHLC; SELL positions are liquidated against ask OHLC (bid OHLC plus that bar's spread). Apply adverse slippage to exit fills.
 - Spread and slippage are embedded in executable fills and must be reported separately without deducting them twice. Commission and swap are additional deductions.
 - Gap through stop: assume the worse available next-bar open rather than the requested stop price.
+- If a position remains open when the historical sample ends, liquidate it at the final completed bar close using the executable side (BUY at bid; SELL at bid plus recorded spread) and configured adverse slippage. Label the exit `END_OF_DATA`; do not silently omit the position. This is an end-of-sample accounting convention, not a strategy exit signal.
 - If stop and target are both touched within the same OHLC bar and tick ordering is unavailable, assume the stop was hit first (conservative rule).
 - Do not open and close a position on the signal candle itself.
 
