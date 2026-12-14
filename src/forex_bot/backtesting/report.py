@@ -32,6 +32,9 @@ class PerformanceReport:
     max_consecutive_losses: int
     average_holding_hours: float
     market_exposure_percent: float
+    open_position_at_end: bool
+    unrealized_net_profit: float
+    ending_equity: float
     daily_sharpe: float | None
 
 
@@ -127,6 +130,14 @@ def build_performance_report(
         max_consecutive_losses=max(max_losses, result.max_consecutive_losses),
         average_holding_hours=holding_seconds / len(trades) / 3600.0 if trades else 0.0,
         market_exposure_percent=exposure,
+        open_position_at_end=result.open_position is not None,
+        unrealized_net_profit=(
+            result.open_position.unrealized_net_profit
+            if result.open_position is not None else 0.0
+        ),
+        ending_equity=(
+            result.ending_equity if result.ending_equity is not None else result.ending_balance
+        ),
         daily_sharpe=sharpe,
     )
 
