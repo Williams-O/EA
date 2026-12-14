@@ -17,6 +17,7 @@ mt5 = ["MetaTrader5>=5.0.45"]
 [project.scripts]
 forex-bot = "forex_bot.main:main"
 fetch-xauusd = "forex_bot.market_data.fetch:main"
+collect-lirunex = "forex_bot.market_data.collect_lirunex:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
