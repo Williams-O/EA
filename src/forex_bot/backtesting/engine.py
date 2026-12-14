@@ -54,7 +54,12 @@ class Trade:
 
 @dataclass(frozen=True, slots=True)
 class OpenPosition:
-    """Unclosed exposure marked to the final available executable-side close."""
+    """Unclosed exposure marked to the final executable-side close.
+
+    Spread and slippage estimates are diagnostic breakdowns: both are already
+    embedded in entry_price and mark_price. unrealized_net_profit therefore
+    deducts only commission and accrued swap, avoiding double-counting.
+    """
     direction: Literal["BUY", "SELL"]
     signal_time: datetime
     entry_time: datetime
@@ -154,7 +159,8 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
     Entry: BUY at ask, SELL at bid. Exit: BUY at bid, SELL at ask. Spread and
     slippage are embedded in executable fills and reported separately, not
     deducted twice. Commission and simplified calendar-day swap are deducted.
-    This is an OHLC approximation, not tick-level execution simulation.
+    Open-position marks use the same executable-side convention and adverse
+    slippage. This is an OHLC approximation, not tick-level execution.
     """
     strategy, costs = strategy or StrategyConfig(), costs or BacktestCosts()
     strategy.validate()
