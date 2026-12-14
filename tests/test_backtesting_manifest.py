@@ -37,7 +37,7 @@ def _manifest(data, **overrides):
     args = {
         "broker": "Lirunex", "server": "Lirunex-Demo",
         "account_currency": "USD", "timeframe": "M5",
-        "strategy": StrategyConfig(minimum_closed_bars=10),
+        "strategy": StrategyConfig(),
         "costs": BacktestCosts(spread_multiplier=1.0),
         "starting_balance": 10000.0, "code_revision": "abc123",
         "expected_bar_seconds": 300,
@@ -63,7 +63,7 @@ def test_manifest_hash_is_reproducible_and_sensitive_to_costs_strategy_and_data(
         data, costs=BacktestCosts(spread_multiplier=1.5)
     ).manifest_sha256
     assert baseline.manifest_sha256 != _manifest(
-        data, strategy=StrategyConfig(minimum_closed_bars=11)
+        data, strategy=StrategyConfig(minimum_closed_bars=301)
     ).manifest_sha256
     changed = list(data)
     changed[0] = replace(changed[0], open=2000.1)
