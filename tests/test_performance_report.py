@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from forex_bot.backtesting.engine import BacktestResult, Trade
 from forex_bot.backtesting.report import build_performance_report, report_to_dict
