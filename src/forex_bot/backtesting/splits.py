@@ -13,6 +13,7 @@ class SplitConfig:
     validation_fraction: float = 0.20
     out_of_sample_fraction: float = 0.20
     minimum_bars_per_split: int = 1
+    warmup_bars: int = 300
 
     def validate(self) -> None:
         fractions = (
@@ -24,6 +25,9 @@ class SplitConfig:
             raise ValueError("Every split fraction must be between zero and one.")
         if abs(sum(fractions) - 1.0) > 1e-9:
             raise ValueError("Split fractions must sum to 1.0.")
+        if (isinstance(self.warmup_bars, bool) or not isinstance(self.warmup_bars, int)
+                or self.warmup_bars < 0):
+            raise ValueError("warmup_bars must be a non-negative integer.")
         if (isinstance(self.minimum_bars_per_split, bool)
                 or not isinstance(self.minimum_bars_per_split, int)
                 or self.minimum_bars_per_split < 1):
@@ -38,6 +42,8 @@ class TimeSeriesSegment:
     start_time: datetime
     end_time: datetime
     candles: tuple[Candle, ...]
+    warmup_start_index: int
+    warmup_candles: tuple[Candle, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +74,8 @@ def split_chronologically(
 
     def segment(name: str, start: int, end: int) -> TimeSeriesSegment:
         part = tuple(data[start:end])
+        warmup_start = max(0, start - config.warmup_bars)
+        warmup = tuple(data[warmup_start:start])
         return TimeSeriesSegment(
             name=name,
             start_index=start,
@@ -75,6 +83,8 @@ def split_chronologically(
             start_time=part[0].timestamp,
             end_time=part[-1].timestamp,
             candles=part,
+            warmup_start_index=warmup_start,
+            warmup_candles=warmup,
         )
 
     return DataSplits(
