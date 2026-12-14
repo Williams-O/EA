@@ -91,7 +91,8 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 - [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling.
 - [x] Document and regression-test executable-fill cost accounting: spread/slippage are embedded in fills and reported separately; commission/swap are deducted once.
 - [ ] Validate corrected bid/ask spread execution model and expanded exit/cost tests in CI.
-- [ ] Add full equity-curve drawdown, Sharpe ratio, exposure and complete run-manifest reporting.
+- [ ] Independently review mark-to-market curve reconciliation and compare bar-close drawdown with tick-level/intrabar data where available.
+- [x] Add chronological bar-close mark-to-market equity curve, floating P&L, peak equity and cash/percentage drawdown; retain closed-trade realized drawdown as a separately named metric.
 - [x] Define a reproducible historical-data, execution-cost and validation protocol in docs/BACKTESTING_PROTOCOL.md.
 - [ ] Add UTC date-range export for a common Lirunex XAUUSD.std history window on M5, M15, H1 and H4.
 - [ ] Verify and archive the historical data manifest and quality report before performance testing.
@@ -157,5 +158,5 @@ A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timefram
 - [x] Add deterministic chronological 60/20/20 development, validation and untouched out-of-sample partitioning; reject invalid ratios, insufficient partitions and invalid chronology. Support explicit shared UTC boundaries across M5/M15/H1/H4 datasets.
 - [x] Add a structured performance report with trade outcomes, average win/loss, payoff ratio, expectancy, cost breakdown, drawdown, streaks, holding time, exposure and daily realized-return Sharpe (where mathematically defined).
 - [x] Integrate split-aware warm-up context and evaluation-only trade windows into the backtest engine; ensure no trades are scored in indicator warm-up bars.
-- [ ] Add full mark-to-market equity curve and open-position-at-end reporting; do not silently discard unresolved exposure.
+- [x] Add bar-by-bar (bar-close) mark-to-market equity curve and drawdown, including open-position floating P&L and explicit OHLC limitations; do not silently discard unresolved exposure.
 - [x] Verify the report and split controls with CI and synthetic edge-case fixtures (44 tests passed; Ruff passed).
