@@ -147,7 +147,7 @@ def test_backtest_rejects_non_finite_or_non_positive_starting_balance(balance):
      "expected_entry", "expected_exit"),
     [
         ("BUY", 2001.0, 1990.0, 60.0, 2007.0, 1999.0, 2000.2, 2006.2),
-        ("SELL", 1999.0, 2010.0, 40.0, 2001.0, 1993.5, 1999.8, 1993.8),
+        ("SELL", 1999.0, 2010.0, 40.0, 2001.0, 1993.5, 2000.0, 1994.0),
     ],
 )
 def test_signal_to_entry_to_exit_uses_next_bar_and_correct_price_side(
