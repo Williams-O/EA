@@ -1,7 +1,7 @@
 """Conservative OHLC backtester using bid candles and ask-side spread approximation."""
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
 from ..market_data.models import Candle, SymbolSpecifications
@@ -126,7 +126,8 @@ def _find_exit(direction: str, bars: list[Candle], start: int, stop: float,
 def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
                  strategy: StrategyConfig | None = None,
                  costs: BacktestCosts | None = None,
-                 starting_balance: float = 10_000.0) -> BacktestResult:
+                 starting_balance: float = 10_000.0,
+                 evaluation_start_time: datetime | None = None) -> BacktestResult:
     """Simulate one position at a time from bid OHLC and bar-level spread.
 
     Entry: BUY at ask, SELL at bid. Exit: BUY at bid, SELL at ask. Spread and
@@ -146,6 +147,15 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
     if abs(steps - round(steps)) > 1e-8:
         raise ValueError("Backtest volume is not aligned to broker volume_step.")
     data = validate_candles(candles)
+    evaluation_index = strategy.minimum_closed_bars
+    if evaluation_start_time is not None:
+        if evaluation_start_time.tzinfo is None or evaluation_start_time.utcoffset() is None:
+            raise ValueError("evaluation_start_time must be timezone-aware.")
+        target_time = evaluation_start_time.astimezone(UTC)
+        matching = [i for i, candle in enumerate(data) if candle.timestamp == target_time]
+        if not matching:
+            raise ValueError("evaluation_start_time must match a candle in the supplied data.")
+        evaluation_index = matching[0]
     if len(data) < strategy.minimum_closed_bars + 2:
         raise ValueError("Not enough candles for warm-up plus entry/exit simulation.")
 
@@ -154,7 +164,7 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
     trend, rsi = ema(closes, strategy.trend_ema_period), rsi_wilder(closes, strategy.rsi_period)
     atr = atr_wilder(data, strategy.atr_period)
     trades: list[Trade] = []
-    index = strategy.minimum_closed_bars
+    index = max(strategy.minimum_closed_bars, evaluation_index)
 
     while index < len(data) - 1:
         prev, cur = index - 1, index
