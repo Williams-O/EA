@@ -19,7 +19,7 @@ TIMEFRAMES = ("M5", "M15", "H1", "H4")
 
 def _utc_env(name: str) -> datetime:
     raw = os.environ[name].strip()
-    value = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    value = datetime.fromisoformat(raw)
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError(f"{name} must include an explicit UTC offset.")
     return value.astimezone(UTC)
