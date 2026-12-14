@@ -83,7 +83,7 @@ def test_manifest_records_exact_split_boundaries_and_warmup():
     assert manifest.split_boundaries["validation"]["start_index"] == 18
     assert manifest.split_boundaries["validation"]["warmup_bar_count"] == 4
     assert manifest.split_boundaries["out_of_sample"]["start_utc"] == (
-        data[24].timestamp.isoformat()
+        data[24].timestamp.isoformat(timespec="microseconds")
     )
 
 
