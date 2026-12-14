@@ -57,6 +57,8 @@ A backtest run is invalid unless every assumption below is recorded:
 - Entry: BUY at next-bar ask open; SELL at next-bar bid open. Apply configured adverse slippage to the fill.
 - Exits: BUY positions are liquidated against bid OHLC; SELL positions are liquidated against ask OHLC (bid OHLC plus that bar's spread). Apply adverse slippage to exit fills.
 - Spread and slippage are embedded in executable fills and must be reported separately without deducting them twice. Commission and swap are additional deductions.
+- For an open position at the end of the supplied history, mark to the final executable side (BUY at bid; SELL at ask), with adverse exit slippage. The mark-to-market gross P&L already reflects entry/exit spread and slippage through the executable prices; unrealized net P&L deducts commission and accrued swap only. The separately reported spread/slippage estimates are diagnostics, not extra deductions.
+- Until a bar-by-bar mark-to-market equity curve is implemented and independently tested, the current maximum drawdown statistic is realized closed-trade drawdown only. It must not be represented as full account/equity drawdown, and it is not sufficient for final risk assessment.
 - Gap through stop: assume the worse available next-bar open rather than the requested stop price.
 - If stop and target are both touched within the same OHLC bar and tick ordering is unavailable, assume the stop was hit first (conservative rule).
 - Do not open and close a position on the signal candle itself.
