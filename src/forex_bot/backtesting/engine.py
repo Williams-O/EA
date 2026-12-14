@@ -77,6 +77,18 @@ class OpenPosition:
 
 
 @dataclass(frozen=True, slots=True)
+class EquityPoint:
+    """Account equity marked at each evaluated candle close."""
+    timestamp: datetime
+    balance: float
+    unrealized_net_profit: float
+    equity: float
+    peak_equity: float
+    drawdown_cash: float
+    drawdown_percent: float
+
+
+@dataclass(frozen=True, slots=True)
 class BacktestResult:
     trades: tuple[Trade, ...]
     starting_balance: float
@@ -95,6 +107,9 @@ class BacktestResult:
     max_consecutive_losses: int
     open_position: OpenPosition | None = None
     ending_equity: float | None = None
+    equity_curve: tuple[EquityPoint, ...] = ()
+    mark_to_market_max_drawdown_cash: float = 0.0
+    mark_to_market_max_drawdown_percent: float = 0.0
 
 
 def _cash_value(distance: float, specs: SymbolSpecifications, lots: float) -> float:
@@ -147,6 +162,61 @@ def _find_exit(direction: str, bars: list[Candle], start: int, stop: float,
         return (index, fill, reason, exit_spread_cost,
                 _cash_value(2.0 * slippage, specs, 1.0))
     return None
+
+
+def _build_equity_curve(
+    data: list[Candle], start_index: int, trades: list[Trade],
+    open_position: OpenPosition | None, starting_balance: float,
+    specs: SymbolSpecifications, costs: BacktestCosts,
+) -> tuple[EquityPoint, ...]:
+    """Mark account equity at each evaluated bar close without look-ahead."""
+    points: list[EquityPoint] = []
+    peak = starting_balance
+    for bar in data[start_index:]:
+        balance = starting_balance + sum(
+            trade.net_profit for trade in trades if trade.exit_time <= bar.timestamp
+        )
+        floating = 0.0
+        active_direction = None
+        entry_price = 0.0
+        entry_time = None
+        commission = swap = 0.0
+        if open_position is not None and open_position.entry_time <= bar.timestamp:
+            if not any(t.entry_time <= bar.timestamp < t.exit_time for t in trades):
+                active_direction = open_position.direction
+                entry_price = open_position.entry_price
+                entry_time = open_position.entry_time
+                commission = open_position.estimated_round_trip_commission
+        if active_direction is None:
+            active = next(
+                (t for t in trades if t.entry_time <= bar.timestamp < t.exit_time),
+                None,
+            )
+            if active is not None:
+                active_direction = active.direction
+                entry_price = active.entry_price
+                entry_time = active.entry_time
+                commission = active.commission
+        if active_direction is not None and entry_time is not None:
+            spread = _spread(bar, specs)
+            mark = (
+                bar.close - costs.slippage_price
+                if active_direction == "BUY"
+                else bar.close + spread + costs.slippage_price
+            )
+            move = mark - entry_price if active_direction == "BUY" else entry_price - mark
+            gross = _cash_value(move, specs, costs.volume_lots)
+            held_days = max(0, (bar.timestamp.date() - entry_time.date()).days)
+            swap = held_days * costs.swap_per_lot_per_day * costs.volume_lots
+            floating = gross - commission - swap
+        equity = balance + floating
+        peak = max(peak, equity)
+        drawdown = max(0.0, peak - equity)
+        points.append(EquityPoint(
+            bar.timestamp, balance, floating, equity, peak, drawdown,
+            drawdown / peak * 100.0 if peak > 0 else 0.0,
+        ))
+    return tuple(points)
 
 
 def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
@@ -277,6 +347,12 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         max_dd_pct = max(max_dd_pct, drawdown / peak * 100.0 if peak else 0.0)
         streak = streak + 1 if trade.net_profit < 0 else 0
         max_streak = max(max_streak, streak)
+    equity_curve = _build_equity_curve(
+        data, max(strategy.minimum_closed_bars, evaluation_index), trades,
+        open_position, starting_balance, specs, costs,
+    )
+    mtm_dd_cash = max((point.drawdown_cash for point in equity_curve), default=0.0)
+    mtm_dd_percent = max((point.drawdown_percent for point in equity_curve), default=0.0)
     return BacktestResult(
         tuple(trades), starting_balance, starting_balance + net_total, gross_total,
         spread_total, commission_total, swap_total, slippage_total, net_total, factor,
@@ -288,4 +364,7 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         starting_balance + net_total + (
             open_position.unrealized_net_profit if open_position is not None else 0.0
         ),
+        equity_curve,
+        mtm_dd_cash,
+        mtm_dd_percent,
     )
