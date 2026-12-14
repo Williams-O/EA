@@ -53,6 +53,25 @@ class Trade:
 
 
 @dataclass(frozen=True, slots=True)
+class OpenPosition:
+    """Unclosed exposure marked to the final available executable-side close."""
+    direction: Literal["BUY", "SELL"]
+    signal_time: datetime
+    entry_time: datetime
+    mark_time: datetime
+    entry_price: float
+    mark_price: float
+    stop_price: float
+    target_price: float
+    unrealized_gross_profit: float
+    estimated_exit_spread_cost: float
+    estimated_round_trip_commission: float
+    accrued_swap: float
+    estimated_exit_slippage: float
+    unrealized_net_profit: float
+
+
+@dataclass(frozen=True, slots=True)
 class BacktestResult:
     trades: tuple[Trade, ...]
     starting_balance: float
@@ -69,6 +88,8 @@ class BacktestResult:
     max_drawdown_percent: float
     expectancy_r: float
     max_consecutive_losses: int
+    open_position: OpenPosition | None = None
+    ending_equity: float | None = None
 
 
 def _cash_value(distance: float, specs: SymbolSpecifications, lots: float) -> float:
@@ -164,6 +185,7 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
     trend, rsi = ema(closes, strategy.trend_ema_period), rsi_wilder(closes, strategy.rsi_period)
     atr = atr_wilder(data, strategy.atr_period)
     trades: list[Trade] = []
+    open_position: OpenPosition | None = None
     index = max(strategy.minimum_closed_bars, evaluation_index)
 
     while index < len(data) - 1:
@@ -188,6 +210,28 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         target = entry + risk * strategy.reward_risk_ratio if direction == "BUY" else entry - risk * strategy.reward_risk_ratio
         found = _find_exit(direction, data, index + 1, stop, target, specs, costs.slippage_price)
         if found is None:
+            # Do not silently discard a position still open at the end of history.
+            final_bar = data[-1]
+            final_spread = _spread(final_bar, specs)
+            if direction == "BUY":
+                mark_price = final_bar.close - costs.slippage_price
+                exit_spread_per_lot = 0.0
+            else:
+                mark_price = final_bar.close + final_spread + costs.slippage_price
+                exit_spread_per_lot = _cash_value(final_spread, specs, 1.0)
+            mark_move = mark_price - entry if direction == "BUY" else entry - mark_price
+            unrealized_gross = _cash_value(mark_move, specs, costs.volume_lots)
+            estimated_spread = (entry_spread_per_lot + exit_spread_per_lot) * costs.volume_lots
+            estimated_commission = 2.0 * costs.commission_per_lot_per_side * costs.volume_lots
+            held_days = max(0, (final_bar.timestamp.date() - entry_bar.timestamp.date()).days)
+            accrued_swap = held_days * costs.swap_per_lot_per_day * costs.volume_lots
+            estimated_slippage = 2.0 * _cash_value(costs.slippage_price, specs, costs.volume_lots)
+            open_position = OpenPosition(
+                direction, data[index].timestamp, entry_bar.timestamp, final_bar.timestamp,
+                entry, mark_price, stop, target, unrealized_gross, estimated_spread,
+                estimated_commission, accrued_swap, estimated_slippage,
+                unrealized_gross - estimated_commission - accrued_swap,
+            )
             break
         exit_index, exit_price, reason, exit_spread_per_lot, slip_per_lot = found
 
@@ -234,4 +278,8 @@ def run_backtest(candles: list[Candle], specs: SymbolSpecifications, *,
         max_dd_cash, max_dd_pct,
         sum(t.r_multiple for t in trades) / len(trades) if trades else 0.0,
         max_streak,
+        open_position,
+        starting_balance + net_total + (
+            open_position.unrealized_net_profit if open_position is not None else 0.0
+        ),
     )
