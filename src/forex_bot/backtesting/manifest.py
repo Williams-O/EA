@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import platform
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -164,8 +165,8 @@ def build_run_manifest(
         raise ValueError("timeframe must be explicitly supplied.")
     if not code_revision.strip():
         raise ValueError("code_revision must be non-empty.")
-    if starting_balance <= 0:
-        raise ValueError("starting_balance must be positive.")
+    if not math.isfinite(starting_balance) or starting_balance <= 0:
+        raise ValueError("starting_balance must be finite and positive.")
     if splits is not None and split_config is None:
         raise ValueError("split_config is required when split results are supplied.")
 
