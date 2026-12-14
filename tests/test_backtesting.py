@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+import forex_bot.backtesting.engine as engine
 from forex_bot.backtesting.engine import (
     BacktestCosts,
     _entry_fill,
@@ -121,3 +122,37 @@ def test_backtest_accepts_split_evaluation_start_after_warmup():
         evaluation_start_time=data[310].timestamp,
     )
     assert result.trades == ()
+
+
+
+def test_unclosed_position_is_reported_and_marked_to_final_executable_price(monkeypatch):
+    data = candles(320, spread=20, open_price=2000.0, high=2001.0,
+                   low=1999.5, close=2000.5)
+    count = len(data)
+
+    def fake_ema(values, period):
+        output = [1.0] * count
+        if period == 20:
+            output[300] = 2.0
+        return output
+
+    monkeypatch.setattr(engine, "ema", fake_ema)
+    monkeypatch.setattr(engine, "rsi_wilder", lambda values, period: [60.0] * count)
+    monkeypatch.setattr(engine, "atr_wilder", lambda values, period: [1.0] * count)
+    monkeypatch.setattr(engine, "_find_exit", lambda *args, **kwargs: None)
+
+    result = run_backtest(
+        data, specs(),
+        strategy=StrategyConfig(minimum_closed_bars=300),
+        costs=BacktestCosts(volume_lots=0.01, commission_per_lot_per_side=3.0),
+    )
+
+    assert result.trades == ()
+    assert result.open_position is not None
+    assert result.open_position.direction == "BUY"
+    assert result.open_position.mark_time == data[-1].timestamp
+    assert result.open_position.mark_price == pytest.approx(2000.45)
+    assert result.ending_balance == pytest.approx(result.starting_balance)
+    assert result.ending_equity == pytest.approx(
+        result.ending_balance + result.open_position.unrealized_net_profit
+    )
