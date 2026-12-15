@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import statistics
-from collections import Counter
 from datetime import UTC
 from pathlib import Path
 from typing import Any
