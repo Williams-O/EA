@@ -97,6 +97,9 @@ def test_quality_report_counts_gaps_zero_volume_and_zero_spread():
     assert report.zero_spread_bars == 1
     assert report.gap_count == 1
     assert report.estimated_missing_bars == 2
+    assert report.weekday_only_gaps == 1
+    assert report.weekday_only_estimated_bars == 2
+    assert report.calendar_weekend_overlap_gaps == 0
 
 
 def test_quality_rejects_duplicate_out_of_order_and_invalid_ohlc():
@@ -126,3 +129,19 @@ def test_manifest_json_is_stable_and_contains_hashes():
     assert serialized == manifest_to_json(manifest)
     assert manifest.manifest_sha256 in serialized
     assert manifest.data_sha256 in serialized
+
+
+
+def test_quality_separates_weekend_overlapping_gaps_from_weekday_only_gaps():
+    friday = datetime(2024, 1, 5, 23, 45, tzinfo=UTC)
+    data = [
+        Candle(friday, 2000.0, 2001.0, 1999.0, 2000.5, 100, 20, 10),
+        Candle(friday + timedelta(days=3, minutes=15), 2000.0, 2001.0,
+               1999.0, 2000.5, 100, 20, 10),
+    ]
+    report = assess_data_quality(data, expected_bar_seconds=900)
+    assert report.gap_count == 1
+    assert report.calendar_weekend_overlap_gaps == 1
+    assert report.calendar_weekend_overlap_estimated_bars == report.estimated_missing_bars
+    assert report.weekday_only_gaps == 0
+    assert report.weekday_only_estimated_bars == 0
