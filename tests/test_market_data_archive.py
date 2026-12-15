@@ -2,6 +2,8 @@ import csv
 import json
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from forex_bot.market_data.archive import archive_historical_run
 from forex_bot.market_data.models import Candle, SymbolSpecifications
 from forex_bot.market_data.storage import sha256_file
@@ -85,8 +87,6 @@ def test_archive_rejects_missing_broker_context_or_unknown_revision(tmp_path):
         },
         "code_revision": "abc123",
     }
-    import pytest
-
     with pytest.raises(ValueError, match="code revision"):
         archive_historical_run(tmp_path, **{**common, "code_revision": "unknown"})
     with pytest.raises(ValueError, match="Broker, server"):
