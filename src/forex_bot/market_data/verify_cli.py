@@ -5,6 +5,8 @@ import logging
 
 from .verify import verify_archive_bundle
 
+logger = logging.getLogger(__name__)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -14,7 +16,7 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     result = verify_archive_bundle(args.manifest)
-    logging.info(
+    logger.info(
         "Archive verified: %s candles | %s %s | %s | broker=%s | server=%s",
         result["candle_count"], result["symbol"], result["timeframe"],
         result["data_sha256"], result["broker"], result["server"],
