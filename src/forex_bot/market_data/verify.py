@@ -134,11 +134,14 @@ def verify_archive_bundle(manifest_path: str | Path) -> dict[str, Any]:
         raise ValueError("Normalized candle-history SHA-256 does not match the manifest.")
     if len(normalized_candles) != manifest.get("data_candle_count"):
         raise ValueError("Candle count does not match the manifest.")
-    expected_interval = manifest.get("data_quality", {}).get("expected_bar_seconds")
+    quality_metadata = manifest.get("data_quality")
+    if not isinstance(quality_metadata, dict):
+        raise TypeError("Manifest data-quality metadata must be a JSON object.")
+    expected_interval = quality_metadata.get("expected_bar_seconds")
     actual_quality = asdict(assess_data_quality(
         normalized_candles, expected_bar_seconds=expected_interval,
     ))
-    if actual_quality != manifest.get("data_quality"):
+    if actual_quality != quality_metadata:
         raise ValueError("Data-quality diagnostics do not match the archived candle data.")
     if normalized_candles[0].timestamp.isoformat(timespec="microseconds") != manifest.get(
         "data_start_utc"
