@@ -57,7 +57,7 @@ def archive_historical_run(
     if any(not str(account_context.get(k, "")).strip() for k in required_context):
         raise ValueError("Broker, server and account currency must come from MT5 metadata.")
     if not code_revision.strip() or code_revision.strip() == "unknown":
-        raise ValueError("Set BOT_CODE_REVISION to the exact Git commit being used.")
+        raise ValueError("A non-empty exact code revision is required; set BOT_CODE_REVISION.")
 
     base = (
         f"{safe_symbol}_{key}_{start_utc:%Y%m%dT%H%M%SZ}_"
