@@ -120,7 +120,11 @@ class BacktestRunManifest:
     account_currency: str
     timeframe: str
     data_sha256: str
-    data_quality: dict[str, Any]
+    source_snapshot_file: str | None
+    source_snapshot_sha256: str | None
+    normalized_candles_file: str | None
+    normalized_candles_sha256: str | None
+    data_quality: dict[str, Any>
     data_candle_count: int
     data_start_utc: str
     data_end_utc: str
@@ -152,6 +156,10 @@ def build_run_manifest(
     code_revision: str = "unknown",
     software_versions: dict[str, str] | None = None,
     expected_bar_seconds: int | None = None,
+    source_snapshot_file: str | None = None,
+    source_snapshot_sha256: str | None = None,
+    normalized_candles_file: str | None = None,
+    normalized_candles_sha256: str | None = None,
 ) -> BacktestRunManifest:
     """Build a stable manifest; caller supplies broker facts and code revision."""
     data = validate_candles(candles)
@@ -170,6 +178,16 @@ def build_run_manifest(
         raise ValueError("starting_balance must be finite and positive.")
     if splits is not None and split_config is None:
         raise ValueError("split_config is required when split results are supplied.")
+    artifact_pairs = (
+        (source_snapshot_file, source_snapshot_sha256, "source snapshot"),
+        (normalized_candles_file, normalized_candles_sha256, "normalized candle file"),
+    )
+    for filename, digest, label in artifact_pairs:
+        if (filename is None) != (digest is None):
+            raise ValueError(f"{label} filename and SHA-256 must be supplied together.")
+        if filename is not None and (not filename.strip() or not digest or len(digest) != 64
+                                     or any(ch not in "0123456789abcdef" for ch in digest.lower())):
+            raise ValueError(f"{label} metadata must include a filename and valid SHA-256.")
 
     split_boundaries = None
     if splits is not None:
@@ -204,6 +222,10 @@ def build_run_manifest(
         "account_currency": account_currency.strip(),
         "timeframe": timeframe.strip(),
         "data_sha256": candle_data_sha256(data),
+        "source_snapshot_file": source_snapshot_file,
+        "source_snapshot_sha256": source_snapshot_sha256.lower() if source_snapshot_sha256 else None,
+        "normalized_candles_file": normalized_candles_file,
+        "normalized_candles_sha256": normalized_candles_sha256.lower() if normalized_candles_sha256 else None,
         "data_quality": quality,
         "data_candle_count": len(data),
         "data_start_utc": _utc_iso(data[0].timestamp),
