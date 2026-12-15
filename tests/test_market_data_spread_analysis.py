@@ -52,6 +52,7 @@ def test_spread_analysis_reports_distribution_and_zero_runs(tmp_path):
     assert report["zero_spread_run_count"] == 2
     assert report["longest_zero_spread_run_bars"] == 3
     assert report["median_zero_spread_run_bars"] == 2
+    assert report["utc_hourly_spread_rates"]["0"]["zero_spread_percent"] == 62.5
 
 
 def test_spread_analysis_handles_all_zero_spread_without_fake_statistics(tmp_path):
