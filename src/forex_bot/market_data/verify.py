@@ -85,7 +85,7 @@ def verify_archive_bundle(manifest_path: str | Path) -> dict[str, Any]:
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ValueError("Archive manifest is not valid UTF-8 JSON.") from exc
     if not isinstance(manifest, dict):
-        raise ValueError("Archive manifest root must be a JSON object.")
+        raise TypeError("Archive manifest root must be a JSON object.")
 
     claimed_manifest_hash = manifest.get("manifest_sha256")
     if not isinstance(claimed_manifest_hash, str) or len(claimed_manifest_hash) != 64:
@@ -103,7 +103,7 @@ def verify_archive_bundle(manifest_path: str | Path) -> dict[str, Any]:
             raise ValueError(f"Manifest is missing required broker/run metadata: {field}.")
     specs_data = manifest.get("symbol_specifications")
     if not isinstance(specs_data, dict):
-        raise ValueError("Manifest symbol specifications are missing.")
+        raise TypeError("Manifest symbol specifications must be a JSON object.")
     specs = SymbolSpecifications(**specs_data)
     specs.validate()
     if specs.symbol != manifest["symbol"]:
