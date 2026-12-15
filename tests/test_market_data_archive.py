@@ -73,6 +73,21 @@ def test_archive_writes_source_normalized_and_manifest_with_exact_hashes(tmp_pat
     assert manifest["normalized_candles_sha256"] == artifacts["normalized_candles_sha256"]
     assert manifest["data_candle_count"] == len(_candles())
 
+    with pytest.raises(FileExistsError, match="never overwritten"):
+        archive_historical_run(
+            tmp_path,
+            symbol="XAUUSD.std",
+            timeframe="M5",
+            start=datetime(2025, 1, 1, tzinfo=UTC),
+            end=datetime(2025, 1, 2, tzinfo=UTC),
+            candles=_candles(),
+            specs=_specs(),
+            account_context={
+                "broker": "Lirunex", "server": "Lirunex-Demo", "account_currency": "USD",
+            },
+            code_revision="abc123",
+        )
+
 
 def test_archive_rejects_missing_broker_context_or_unknown_revision(tmp_path):
     common = {
