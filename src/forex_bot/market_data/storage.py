@@ -16,7 +16,7 @@ def save_candles_csv(path: str | Path, candles: list[Candle]) -> Path:
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=_FIELDS, lineterminator="\\n")
+        writer = csv.DictWriter(handle, fieldnames=_FIELDS, lineterminator="\n")
         writer.writeheader()
         for candle in validated:
             writer.writerow({
@@ -38,7 +38,7 @@ def save_mt5_source_snapshot_csv(path: str | Path, candles: list[Candle]) -> Pat
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=_SOURCE_FIELDS, lineterminator="\\n")
+        writer = csv.DictWriter(handle, fieldnames=_SOURCE_FIELDS, lineterminator="\n")
         writer.writeheader()
         for candle in validated:
             writer.writerow({
