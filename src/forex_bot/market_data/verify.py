@@ -170,4 +170,5 @@ def verify_archive_bundle(manifest_path: str | Path) -> dict[str, Any]:
         "symbol": manifest["symbol"],
         "timeframe": manifest["timeframe"],
         "code_revision": manifest["code_revision"],
+        "data_quality": actual_quality,
     }
