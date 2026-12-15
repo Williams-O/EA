@@ -1,6 +1,7 @@
 """Descriptive diagnostics for MT5 historical candle spread fields."""
 
 from __future__ import annotations
+import json
 import statistics
 from datetime import UTC
 from pathlib import Path
