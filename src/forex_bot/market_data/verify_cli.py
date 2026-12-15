@@ -26,6 +26,19 @@ def main() -> None:
         result["source_snapshot_sha256"], result["normalized_candles_sha256"],
         result["manifest_sha256"],
     )
+    quality = result["data_quality"]
+    zero_spread_pct = 100.0 * quality["zero_spread_bars"] / quality["candle_count"]
+    logger.info(
+        "DATA QUALITY: zero-spread=%s (%.2f%%) | raw gaps=%s | raw estimated "
+        "missing bars=%s | weekday-only gaps=%s (estimated bars=%s) | "
+        "weekend-overlap gaps=%s (estimated bars=%s) | off-interval gaps=%s",
+        quality["zero_spread_bars"], zero_spread_pct,
+        quality["gap_count"], quality["estimated_missing_bars"],
+        quality["weekday_only_gaps"], quality["weekday_only_estimated_bars"],
+        quality["calendar_weekend_overlap_gaps"],
+        quality["calendar_weekend_overlap_estimated_bars"],
+        quality["off_interval_gaps"],
+    )
 
 
 if __name__ == "__main__":
