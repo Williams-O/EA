@@ -37,13 +37,16 @@ def analyze_archive_spreads(manifest_path: str | Path) -> dict[str, Any]:
     spreads = [candle.spread_points for candle in candles]
     positive = [value for value in spreads if value > 0]
     monthly: dict[str, dict[str, int]] = {}
-    hourly: Counter[int] = Counter()
+    hourly: dict[int, dict[str, int]] = {}
     for candle in candles:
         month = candle.timestamp.strftime("%Y-%m")
         bucket = monthly.setdefault(month, {"bars": 0, "zero_spread_bars": 0})
         bucket["bars"] += 1
         bucket["zero_spread_bars"] += int(candle.spread_points == 0)
-        hourly[candle.timestamp.astimezone(UTC).hour] += 1
+        hour = candle.timestamp.astimezone(UTC).hour
+        hour_bucket = hourly.setdefault(hour, {"bars": 0, "zero_spread_bars": 0})
+        hour_bucket["bars"] += 1
+        hour_bucket["zero_spread_bars"] += int(candle.spread_points == 0)
 
     zero_runs: list[int] = []
     current_run = 0
@@ -56,7 +59,7 @@ def analyze_archive_spreads(manifest_path: str | Path) -> dict[str, Any]:
     if current_run:
         zero_runs.append(current_run)
 
-    for values in monthly.values():
+    for values in (*monthly.values(), *hourly.values()):
         values["zero_spread_percent"] = (
             100.0 * values["zero_spread_bars"] / values["bars"]
         )
@@ -80,7 +83,7 @@ def analyze_archive_spreads(manifest_path: str | Path) -> dict[str, Any]:
         "longest_zero_spread_run_bars": max(zero_runs, default=0),
         "median_zero_spread_run_bars": statistics.median(zero_runs) if zero_runs else 0,
         "monthly": monthly,
-        "utc_hour_bar_counts": {str(hour): hourly[hour] for hour in sorted(hourly)},
+        "utc_hourly_spread_rates": {str(hour): hourly[hour] for hour in sorted(hourly)},
         "interpretation": (
             "Descriptive diagnostics only. Zero spread is not assumed executable; "
             "positive spread observations do not prove complete historical bid/ask data."
