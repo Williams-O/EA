@@ -17,6 +17,8 @@ mt5 = ["MetaTrader5>=5.0.45"]
 [project.scripts]
 forex-bot = "forex_bot.main:main"
 fetch-xauusd = "forex_bot.market_data.fetch:main"
+verify-xauusd-archive = "forex_bot.market_data.verify_cli:main"
+analyze-xauusd-spreads = "forex_bot.market_data.spread_analysis_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

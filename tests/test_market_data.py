@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
 from forex_bot.market_data.models import Candle, SymbolSpecifications
+from forex_bot.market_data.providers.mt5 import MT5MarketDataProvider
 from forex_bot.market_data.validation import validate_candles
 
 
@@ -67,3 +69,25 @@ def test_symbol_specifications_require_real_positive_values():
             volume_max=100, volume_step=0.01, trade_stops_level=0,
             trade_freeze_level=0,
         ).validate()
+
+
+
+def test_mt5_account_context_returns_broker_server_and_currency_without_login_id():
+    provider = MT5MarketDataProvider.__new__(MT5MarketDataProvider)
+    provider._mt5 = SimpleNamespace(
+        account_info=lambda: SimpleNamespace(
+            company="Lirunex Ltd", server="Lirunex-Demo", currency="USD", login=123456,
+        ),
+    )
+    assert provider.get_account_context() == {
+        "broker": "Lirunex Ltd",
+        "server": "Lirunex-Demo",
+        "account_currency": "USD",
+    }
+
+
+def test_mt5_account_context_fails_when_terminal_metadata_is_unavailable():
+    provider = MT5MarketDataProvider.__new__(MT5MarketDataProvider)
+    provider._mt5 = SimpleNamespace(account_info=lambda: None, last_error=lambda: (-1, "offline"))
+    with pytest.raises(RuntimeError, match="Could not read MT5 account context"):
+        provider.get_account_context()

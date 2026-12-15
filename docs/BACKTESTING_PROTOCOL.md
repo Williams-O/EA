@@ -52,11 +52,14 @@ A backtest run is invalid unless every assumption below is recorded:
 - Commission: use the actual Lirunex account commission schedule for the account type. If it cannot be confirmed, report commission-excluded results separately and do not call them net results.
 - Swap: use broker-reported long/short swap rules and triple-rollover day if positions can cross rollover. The current backtester only has a simplified calendar-day swap approximation; it is not suitable for final net-performance claims. If actual rules cannot be modelled, explicitly label results as swap-excluded.
 - Slippage: run at least a zero-slippage baseline and adverse-slippage stress scenarios. Do not present the zero-slippage run alone as realistic execution.
+- Cost sensitivity: use the explicit scenario runner with caller-supplied baseline and stress cases. The spread multiplier scales recorded bar spread; commission, swap and slippage remain explicit per-scenario inputs. Never infer missing broker costs or call a scenario realistic without broker evidence.
 - Price value: convert price movement using broker-reported tick size and tick value, and record account currency and contract size.
 - Price-side convention: treat MT5 chart OHLC as bid-side prices; derive ask as bid + that bar's recorded spread_points × broker point size. Verify this convention against the selected broker/data feed before interpreting results.
 - Entry: BUY at next-bar ask open; SELL at next-bar bid open. Apply configured adverse slippage to the fill.
 - Exits: BUY positions are liquidated against bid OHLC; SELL positions are liquidated against ask OHLC (bid OHLC plus that bar's spread). Apply adverse slippage to exit fills.
 - Spread and slippage are embedded in executable fills and must be reported separately without deducting them twice. Commission and swap are additional deductions.
+- For an open position at the end of the supplied history, mark to the final executable side (BUY at bid; SELL at ask), with adverse exit slippage. The mark-to-market gross P&L already reflects entry/exit spread and slippage through the executable prices; unrealized net P&L deducts commission and accrued swap only. The separately reported spread/slippage estimates are diagnostics, not extra deductions.
+- The backtester records a chronological bar-close mark-to-market equity curve from the evaluation window. Each mark uses BUY-at-bid or SELL-at-ask (bid close plus that bar's spread), with adverse exit slippage; round-trip commission and elapsed calendar-day swap are included in floating net P&L. Spread and slippage remain embedded in executable prices and are not deducted again. The curve reports peak equity and peak-to-trough drawdown in cash and percent. This is a bar-close OHLC approximation: it does not capture intrabar equity extremes, tick-level spread changes, margin, or liquidation effects. The legacy closed-trade statistic is explicitly reported as realized drawdown and must not be confused with mark-to-market drawdown.
 - Gap through stop: assume the worse available next-bar open rather than the requested stop price.
 - If stop and target are both touched within the same OHLC bar and tick ordering is unavailable, assume the stop was hit first (conservative rule).
 - Do not open and close a position on the signal candle itself.
@@ -94,3 +97,125 @@ Passing these gates does not guarantee future performance. Demo forward testing 
 ## Run manifest
 
 Every run must preserve a machine-readable manifest containing at least: run ID, code revision, broker, server, symbol, account currency, symbol specifications, timeframe, UTC date range, data file hash, strategy version, split boundaries, spread source, commission, swap, slippage, execution assumptions, and software versions.
+
+
+## Reproducible run identity and data-quality diagnostics
+
+The backtesting package provides `build_run_manifest`, `candle_data_sha256`,
+`assess_data_quality`, and `manifest_to_json`. The manifest fingerprints the
+normalized candle sequence using UTC timestamps and exact floating-point
+representations, then hashes a canonical serialization of the complete run
+configuration. It records broker/server/account currency, broker symbol
+specifications, timeframe, strategy, cost assumptions (including spread
+multiplier), starting balance, evaluation start, code revision, software
+versions, and optional split configuration plus exact segment boundaries and
+warm-up context.
+
+The caller must supply broker identity, server, account currency, timeframe,
+and code revision. These values are not inferred. Set `expected_bar_seconds`
+to the timeframe interval to obtain gap diagnostics. Data-quality reporting
+counts zero tick-volume and zero-spread bars and estimates raw missing
+intervals. It now separately reports gaps and estimated bars whose calendar
+date span overlaps Saturday/Sunday versus gaps confined to weekdays. This is
+a calendar classification only, not a claim that the broker market was closed
+for the entire interval: gold trading sessions, holidays, daylight-saving
+changes and broker server schedules must still be checked before declaring
+data missing. The original aggregate gap count remains available for audit.
+It does not repair, interpolate, or silently remove bars. Duplicate or
+out-of-order timestamps and invalid OHLC are rejected by the existing
+fail-closed candle validator. A zero spread or zero volume is flagged as an
+observation for review, not automatically declared invalid: feed semantics
+must be confirmed with the broker. A high zero-spread frequency means the
+historical spread field cannot be assumed to represent executable spread for
+every bar. Do not silently replace zero values with the current live spread.
+Use separately labelled, explicitly configured spread scenarios and obtain
+historical tick/bid-ask data or a broker-confirmed spread schedule before
+making realistic net-performance claims.
+
+A manifest hash proves identity of the supplied data/configuration, not that
+the source data is authentic or economically complete. Preserve the original
+broker export alongside the manifest. Session closures and holidays can
+produce legitimate gaps; diagnostics require human classification before
+excluding or imputing anything.
+
+
+## MT5 historical export archive workflow
+
+Run `fetch-xauusd` with the MT5 terminal open and logged in. Before running,
+set `BOT_CODE_REVISION` to the checked-out Git commit. The command fails closed
+if the revision or broker account metadata is unavailable. It does not log or
+store the MT5 login/account number.
+
+Each export writes three sibling artifacts under `data/raw/`:
+
+- `*_mt5-source.csv`: deterministic, epoch-timestamped serialization of
+  the OHLC, tick-volume, spread and real-volume fields returned by the MT5
+  Python API. Its SHA-256 is computed from the exact saved bytes.
+- `*_candles.csv`: normalized UTC ISO-8601 candle data used by research.
+  Its SHA-256 is computed from the exact saved bytes.
+- `*_manifest.json`: broker company, server, account currency, exact symbol
+  specifications, timeframe, UTC request range, code revision, normalized
+  candle hash, quality diagnostics, and both artifact filenames and hashes.
+
+The source snapshot is not the native MT5 terminal's original export file;
+it is a reproducible serialization of the rates returned by the API. If a
+native terminal export is also created, retain it separately and calculate
+its file hash independently. The archive command does not infer Lirunex
+commission, swap, slippage or other execution costs. The default cost fields
+in a data-acquisition manifest are placeholders for a later research run,
+not verified broker charges.
+
+After export, independently verify the manifest hashes against the files
+before using the dataset. Back up all three artifacts together. Do not edit
+the archived CSVs in place; create a new export bundle if data or metadata
+changes.
+
+
+### Independent archive verification
+
+Run `verify-xauusd-archive <path-to-manifest.json>` before using a saved
+dataset. The verifier recomputes the manifest's canonical hash, checks the
+exact saved-byte SHA-256 of both CSV artifacts, parses and validates both
+candle files, confirms source/normalized candle parity, recomputes the
+normalized candle-history fingerprint, and checks candle count, date bounds,
+broker context and symbol specifications. It fails closed on missing files,
+unexpected CSV schemas, modified content or inconsistent metadata. This
+integrity check does not establish that the broker's market history is
+economically complete or that the broker metadata was correct at a later date;
+retain the original account/server context and review data-quality warnings.
+
+
+
+## Interpretation of the first Lirunex M15 archive
+
+The user's verified M15 archive contains 70,227 candles from 2022-01-03
+through 2024-12-31 UTC. Its manifest reports 46,494 zero-spread bars and
+34,793 estimated missing M15 intervals across 767 raw gaps. The raw missing
+interval estimate must not be described as confirmed data loss: it includes
+calendar intervals spanning weekends and potentially broker session closures.
+The revised diagnostics split weekend-overlapping calendar gaps from
+weekday-only gaps, while retaining the aggregate count. Neither category is
+automatically classified as a market closure or a defect.
+
+The observed live spread of 20 points is a point-in-time MT5 reading only. It
+does not establish historical spread for the three-year dataset. The current
+archive's zero commission, swap and slippage fields are acquisition-manifest
+defaults/placeholders, not verified Lirunex trading costs. No performance
+result may be labelled net or realistic using those defaults.
+
+
+## Historical spread-field diagnostic
+
+Run `analyze-xauusd-spreads <path-to-manifest.json>` after archive
+verification. The command verifies the archive again and reports the
+zero-spread percentage, positive-spread distribution (minimum, median, p90,
+p95 and maximum), contiguous zero-spread run lengths, monthly zero-spread
+rates and UTC-hour bar counts. Use `--json` for machine-readable output.
+
+This diagnostic is deliberately descriptive. A zero spread value is not
+assumed to be executable, and positive spread observations do not prove that
+the history contains complete intrabar bid/ask data. Long contiguous zero
+runs or persistent monthly zero rates require source/feed clarification from
+Lirunex before the archive can be used for realistic execution modelling.
+The report does not replace zero values, delete bars, infer missing spreads,
+or turn the current live spread into a historical estimate.

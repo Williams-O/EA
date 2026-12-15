@@ -89,8 +89,12 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 ## Phase 3 — Backtesting and validation
 
 - [x] Add a first event-driven OHLC research backtester with conservative same-bar stop/target handling.
+- [x] Document and regression-test executable-fill cost accounting: spread/slippage are embedded in fills and reported separately; commission/swap are deducted once.
+- [x] Expand execution regression coverage for BUY/SELL stop and target exits, adverse slippage, gap-through-stop fills, and closed-trade cost reconciliation without double-deducting spread/slippage.
+- [x] Add explicit caller-defined cost-sensitivity scenarios and configurable spread multiplier for reproducible spread stress testing.
 - [ ] Validate corrected bid/ask spread execution model and expanded exit/cost tests in CI.
-- [ ] Add full equity-curve drawdown, Sharpe ratio, exposure and complete run-manifest reporting.
+- [ ] Independently review mark-to-market curve reconciliation and compare bar-close drawdown with tick-level/intrabar data where available.
+- [x] Add chronological bar-close mark-to-market equity curve, floating P&L, peak equity and cash/percentage drawdown; retain closed-trade realized drawdown as a separately named metric.
 - [x] Define a reproducible historical-data, execution-cost and validation protocol in docs/BACKTESTING_PROTOCOL.md.
 - [ ] Add UTC date-range export for a common Lirunex XAUUSD.std history window on M5, M15, H1 and H4.
 - [ ] Verify and archive the historical data manifest and quality report before performance testing.
@@ -150,3 +154,46 @@ The approved v1.0 rules and initial risk/exit assumptions are defined in docs/ST
 ## v1 definition of done
 
 A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timeframe and broker context, retrieves and validates broker-aware market data, generates reproducible signals from closed candles, sizes positions using gold contract specifications, executes and reconciles demo orders, halts on risk/data/connectivity faults, and produces auditable reports. Python provides reproducible research and backtesting. Live trading is not part of v1.
+
+### Phase 3 research controls — implementation update
+
+- [x] Add deterministic chronological 60/20/20 development, validation and untouched out-of-sample partitioning; reject invalid ratios, insufficient partitions and invalid chronology. Support explicit shared UTC boundaries across M5/M15/H1/H4 datasets.
+- [x] Add a structured performance report with trade outcomes, average win/loss, payoff ratio, expectancy, cost breakdown, drawdown, streaks, holding time, exposure and daily realized-return Sharpe (where mathematically defined).
+- [x] Integrate split-aware warm-up context and evaluation-only trade windows into the backtest engine; ensure no trades are scored in indicator warm-up bars.
+- [x] Add bar-by-bar (bar-close) mark-to-market equity curve and drawdown, including open-position floating P&L and explicit OHLC limitations; do not silently discard unresolved exposure.
+- [x] Verify the report and split controls with CI and synthetic edge-case fixtures (44 tests passed; Ruff passed).
+
+
+### Reproducibility and data-quality controls — implementation update
+
+- [x] Add deterministic SHA-256 fingerprints for normalized UTC candle histories and canonical run manifests.
+- [x] Record broker/server/account currency, symbol specifications, timeframe, strategy, exact costs, evaluation window, starting balance, code revision and software versions.
+- [x] Record chronological split boundaries, indices and warm-up context when split results are supplied.
+- [x] Add non-mutating diagnostics for interval gaps, estimated missing bars, zero tick-volume bars and zero-spread bars; reject duplicate/out-of-order timestamps and invalid OHLC.
+- [x] Add MT5 export archive bundles containing a deterministic source-field snapshot, normalized candle CSV, SHA-256 hashes, and JSON run manifest with broker/server/account currency and symbol metadata.
+- [x] Add an independent archive verifier for manifest integrity, exact file hashes, source/normalized parity, candle-history hash, date bounds and broker metadata.
+- [x] Verify archive and integrity-check implementation in GitHub Actions: 73 tests passed and Ruff passed on commit `e7a34e37b8ba063d73f339eb90717e93111a6b52`.
+- [ ] Retrieve the user's Lirunex M5, M15, H1 and H4 histories and independently verify the archived artifacts and broker metadata before interpreting results.
+- [ ] Preserve any native MT5 terminal-export file separately if one is generated; the API source snapshot is a field-level serialization, not a byte-identical native terminal export.
+
+
+
+### Lirunex M15 archive review — diagnostic correction
+
+- [x] Review the user's existing M15 archive and verification output; no repeat export is required for this review.
+- [x] Separate raw interval-gap totals into calendar weekend-overlap and weekday-only categories without assuming broker session hours or silently removing candles.
+- [x] Preserve compatibility with existing version-1 archive manifests when verifying their original data-quality fields.
+- [x] Document that 46,494 of 70,227 M15 bars have zero recorded spread; historical spread cannot be inferred from the point-in-time 20-point live reading.
+- [ ] Verify the revised diagnostics in CI.
+- [ ] Inspect the revised M15 report and classify remaining weekday-only gaps against Lirunex trading sessions/holidays before data sign-off.
+- [ ] Confirm historical spread, commission and swap assumptions from broker evidence or use clearly labelled stress scenarios; current zero-cost archive defaults are placeholders, not verified charges.
+- [ ] Only after data and cost gates pass, run the fixed EMA 20/50 + EMA 200 + RSI 14 strategy research with chronological development/validation/OOS splits.
+
+
+### Historical spread diagnostics — implementation update
+
+- [x] Add a verified-archive spread analysis command reporting zero-spread frequency, positive-spread distribution, contiguous zero-spread runs, monthly rates and UTC-hour bar counts.
+- [x] Keep the analysis descriptive and fail closed if archive hashes or source/normalized parity do not verify.
+- [ ] Run the spread analysis on the existing local Lirunex M15 archive and review the monthly/run-length output before deciding whether the spread field is usable.
+- [ ] Obtain broker evidence for historical bid/ask or spread semantics; do not substitute the point-in-time 20-point live spread for missing historical observations.
+- [ ] Do not run strategy performance backtests until the spread and broker-cost assumptions are documented and explicitly stress-tested.

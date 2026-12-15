@@ -124,6 +124,23 @@ class MT5MarketDataProvider:
             ))
         return validate_candles(candles)
 
+    def get_account_context(self) -> dict[str, str]:
+        """Return non-secret broker identity and account currency from MT5."""
+        account = self._mt5.account_info()
+        if account is None:
+            raise RuntimeError(f"Could not read MT5 account context: {self._mt5.last_error()}")
+        context = {
+            "broker": str(account.company).strip(),
+            "server": str(account.server).strip(),
+            "account_currency": str(account.currency).strip(),
+        }
+        missing = [name for name, value in context.items() if not value]
+        if missing:
+            raise RuntimeError(
+                "MT5 did not provide required account metadata: " + ", ".join(missing)
+            )
+        return context
+
     def get_symbol_specifications(self, symbol: str) -> SymbolSpecifications:
         info = self._require_symbol(symbol)
         specs = SymbolSpecifications(

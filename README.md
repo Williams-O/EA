@@ -41,7 +41,14 @@ pip install -e ".[dev,mt5]"
 Copy-Item .env.example .env
 ```
 
-With the broker's MT5 terminal open and logged in, set MT5_SYMBOL in `.env` to the exact Market Watch symbol (for your Lirunex terminal, `XAUUSD.std`). Set `MT5_START_UTC` and `MT5_END_UTC` to timezone-aware ISO-8601 UTC timestamps, choose `MT5_TIMEFRAME`, then run `fetch-xauusd`. Repeat for M5, M15, H1 and H4 using the same date boundaries. The command is read-only and stores validated CSV files in `data/raw/`. Run `pytest -v` and `ruff check .` before treating the research implementation as verified.
+With the broker's MT5 terminal open and logged in, set MT5_SYMBOL in `.env` to the exact Market Watch symbol (for your Lirunex terminal, `XAUUSD.std`). Set `MT5_START_UTC` and `MT5_END_UTC` to timezone-aware ISO-8601 UTC timestamps, choose `MT5_TIMEFRAME`, and set `BOT_CODE_REVISION` to the exact checked-out commit before running `fetch-xauusd`:
+
+```powershell
+$env:BOT_CODE_REVISION = (git rev-parse HEAD)
+fetch-xauusd
+```
+
+The read-only command captures broker company, server, account currency and symbol specifications directly from MT5. It writes three files per export under `data/raw/`: an epoch-based MT5 rates-field snapshot, a normalized UTC candle CSV, and a JSON run manifest. The manifest records SHA-256 hashes of both CSV artifacts and the normalized candle-history fingerprint. The source snapshot is a deterministic field-level serialization of the MT5 Python API response, not a byte-for-byte copy of an MT5 terminal-native export file. Repeat for M5, M15, H1 and H4 using the same UTC date boundaries. The command does not infer commission, swap or slippage from the broker. Verify each bundle before using it: `verify-xauusd-archive data/raw/<manifest-file>.json`. The verifier checks manifest identity, both CSV file hashes, source/normalized candle parity, candle-history hash, count, timestamps and broker metadata. Run `pytest -v` and `ruff check .` before treating the research implementation as verified.
 
 ## Safety
 
