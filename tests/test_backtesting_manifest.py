@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from forex_bot.backtesting.engine import BacktestCosts
 from forex_bot.backtesting.manifest import (
     assess_data_quality,
     build_run_manifest,
