@@ -126,3 +126,35 @@ the source data is authentic or economically complete. Preserve the original
 broker export alongside the manifest. Session closures and holidays can
 produce legitimate gaps; diagnostics require human classification before
 excluding or imputing anything.
+
+
+## MT5 historical export archive workflow
+
+Run `fetch-xauusd` with the MT5 terminal open and logged in. Before running,
+set `BOT_CODE_REVISION` to the checked-out Git commit. The command fails closed
+if the revision or broker account metadata is unavailable. It does not log or
+store the MT5 login/account number.
+
+Each export writes three sibling artifacts under `data/raw/`:
+
+- `*_mt5-source.csv`: deterministic, epoch-timestamped serialization of
+  the OHLC, tick-volume, spread and real-volume fields returned by the MT5
+  Python API. Its SHA-256 is computed from the exact saved bytes.
+- `*_candles.csv`: normalized UTC ISO-8601 candle data used by research.
+  Its SHA-256 is computed from the exact saved bytes.
+- `*_manifest.json`: broker company, server, account currency, exact symbol
+  specifications, timeframe, UTC request range, code revision, normalized
+  candle hash, quality diagnostics, and both artifact filenames and hashes.
+
+The source snapshot is not the native MT5 terminal's original export file;
+it is a reproducible serialization of the rates returned by the API. If a
+native terminal export is also created, retain it separately and calculate
+its file hash independently. The archive command does not infer Lirunex
+commission, swap, slippage or other execution costs. The default cost fields
+in a data-acquisition manifest are placeholders for a later research run,
+not verified broker charges.
+
+After export, independently verify the manifest hashes against the files
+before using the dataset. Back up all three artifacts together. Do not edit
+the archived CSVs in place; create a new export bundle if data or metadata
+changes.
