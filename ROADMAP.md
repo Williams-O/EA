@@ -188,3 +188,12 @@ A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timefram
 - [ ] Inspect the revised M15 report and classify remaining weekday-only gaps against Lirunex trading sessions/holidays before data sign-off.
 - [ ] Confirm historical spread, commission and swap assumptions from broker evidence or use clearly labelled stress scenarios; current zero-cost archive defaults are placeholders, not verified charges.
 - [ ] Only after data and cost gates pass, run the fixed EMA 20/50 + EMA 200 + RSI 14 strategy research with chronological development/validation/OOS splits.
+
+
+### Historical spread diagnostics — implementation update
+
+- [x] Add a verified-archive spread analysis command reporting zero-spread frequency, positive-spread distribution, contiguous zero-spread runs, monthly rates and UTC-hour bar counts.
+- [x] Keep the analysis descriptive and fail closed if archive hashes or source/normalized parity do not verify.
+- [ ] Run the spread analysis on the existing local Lirunex M15 archive and review the monthly/run-length output before deciding whether the spread field is usable.
+- [ ] Obtain broker evidence for historical bid/ask or spread semantics; do not substitute the point-in-time 20-point live spread for missing historical observations.
+- [ ] Do not run strategy performance backtests until the spread and broker-cost assumptions are documented and explicitly stress-tested.
