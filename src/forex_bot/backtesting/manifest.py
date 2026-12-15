@@ -124,7 +124,7 @@ class BacktestRunManifest:
     source_snapshot_sha256: str | None
     normalized_candles_file: str | None
     normalized_candles_sha256: str | None
-    data_quality: dict[str, Any>
+    data_quality: dict[str, Any]
     data_candle_count: int
     data_start_utc: str
     data_end_utc: str
