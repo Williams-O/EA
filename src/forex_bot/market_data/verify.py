@@ -87,6 +87,8 @@ def verify_archive_bundle(manifest_path: str | Path) -> dict[str, Any]:
         raise ValueError("Archive manifest is not valid UTF-8 JSON.") from exc
     if not isinstance(manifest, dict):
         raise TypeError("Archive manifest root must be a JSON object.")
+    if manifest.get("manifest_version") != 1:
+        raise ValueError("Unsupported archive manifest version.")
 
     claimed_manifest_hash = manifest.get("manifest_sha256")
     if not isinstance(claimed_manifest_hash, str) or len(claimed_manifest_hash) != 64:
