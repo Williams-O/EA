@@ -1,8 +1,6 @@
 """Descriptive diagnostics for MT5 historical candle spread fields."""
 
 from __future__ import annotations
-
-import json
 import statistics
 from collections import Counter
 from datetime import UTC
@@ -31,9 +29,7 @@ def analyze_archive_spreads(manifest_path: str | Path) -> dict[str, Any]:
     """
     verified = verify_archive_bundle(manifest_path)
     manifest_file = Path(manifest_path)
-    import json as _json
-
-    manifest = _json.loads(manifest_file.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     normalized_path = _bundle_file(
         manifest_file.parent, manifest["normalized_candles_file"], "normalized candle file",
     )
