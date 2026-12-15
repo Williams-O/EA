@@ -114,12 +114,23 @@ warm-up context.
 The caller must supply broker identity, server, account currency, timeframe,
 and code revision. These values are not inferred. Set `expected_bar_seconds`
 to the timeframe interval to obtain gap diagnostics. Data-quality reporting
-counts zero tick-volume and zero-spread bars and estimates missing intervals.
+counts zero tick-volume and zero-spread bars and estimates raw missing
+intervals. It now separately reports gaps and estimated bars whose calendar
+date span overlaps Saturday/Sunday versus gaps confined to weekdays. This is
+a calendar classification only, not a claim that the broker market was closed
+for the entire interval: gold trading sessions, holidays, daylight-saving
+changes and broker server schedules must still be checked before declaring
+data missing. The original aggregate gap count remains available for audit.
 It does not repair, interpolate, or silently remove bars. Duplicate or
 out-of-order timestamps and invalid OHLC are rejected by the existing
 fail-closed candle validator. A zero spread or zero volume is flagged as an
 observation for review, not automatically declared invalid: feed semantics
-must be confirmed with the broker.
+must be confirmed with the broker. A high zero-spread frequency means the
+historical spread field cannot be assumed to represent executable spread for
+every bar. Do not silently replace zero values with the current live spread.
+Use separately labelled, explicitly configured spread scenarios and obtain
+historical tick/bid-ask data or a broker-confirmed spread schedule before
+making realistic net-performance claims.
 
 A manifest hash proves identity of the supplied data/configuration, not that
 the source data is authentic or economically complete. Preserve the original
@@ -172,3 +183,22 @@ unexpected CSV schemas, modified content or inconsistent metadata. This
 integrity check does not establish that the broker's market history is
 economically complete or that the broker metadata was correct at a later date;
 retain the original account/server context and review data-quality warnings.
+
+
+
+## Interpretation of the first Lirunex M15 archive
+
+The user's verified M15 archive contains 70,227 candles from 2022-01-03
+through 2024-12-31 UTC. Its manifest reports 46,494 zero-spread bars and
+34,793 estimated missing M15 intervals across 767 raw gaps. The raw missing
+interval estimate must not be described as confirmed data loss: it includes
+calendar intervals spanning weekends and potentially broker session closures.
+The revised diagnostics split weekend-overlapping calendar gaps from
+weekday-only gaps, while retaining the aggregate count. Neither category is
+automatically classified as a market closure or a defect.
+
+The observed live spread of 20 points is a point-in-time MT5 reading only. It
+does not establish historical spread for the three-year dataset. The current
+archive's zero commission, swap and slippage fields are acquisition-manifest
+defaults/placeholders, not verified Lirunex trading costs. No performance
+result may be labelled net or realistic using those defaults.
