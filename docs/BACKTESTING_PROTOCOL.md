@@ -202,3 +202,20 @@ does not establish historical spread for the three-year dataset. The current
 archive's zero commission, swap and slippage fields are acquisition-manifest
 defaults/placeholders, not verified Lirunex trading costs. No performance
 result may be labelled net or realistic using those defaults.
+
+
+## Historical spread-field diagnostic
+
+Run `analyze-xauusd-spreads <path-to-manifest.json>` after archive
+verification. The command verifies the archive again and reports the
+zero-spread percentage, positive-spread distribution (minimum, median, p90,
+p95 and maximum), contiguous zero-spread run lengths, monthly zero-spread
+rates and UTC-hour bar counts. Use `--json` for machine-readable output.
+
+This diagnostic is deliberately descriptive. A zero spread value is not
+assumed to be executable, and positive spread observations do not prove that
+the history contains complete intrabar bid/ask data. Long contiguous zero
+runs or persistent monthly zero rates require source/feed clarification from
+Lirunex before the archive can be used for realistic execution modelling.
+The report does not replace zero values, delete bars, infer missing spreads,
+or turn the current live spread into a historical estimate.
