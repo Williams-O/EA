@@ -8,7 +8,7 @@ import json
 import math
 import platform
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ..market_data.models import Candle, SymbolSpecifications
@@ -62,6 +62,10 @@ class DataQualityReport:
     gap_count: int
     estimated_missing_bars: int
     off_interval_gaps: int
+    calendar_weekend_overlap_gaps: int
+    calendar_weekend_overlap_estimated_bars: int
+    weekday_only_gaps: int
+    weekday_only_estimated_bars: int
     expected_bar_seconds: int | None
 
 
@@ -84,15 +88,31 @@ def assess_data_quality(
         raise ValueError("expected_bar_seconds must be a positive integer.")
     data = validate_candles(candles)
     gaps = missing = off_interval = 0
+    weekend_gaps = weekend_missing = weekday_gaps = weekday_missing = 0
     if expected_bar_seconds is not None:
         for previous, current in itertools.pairwise(data):
             delta = int((current.timestamp - previous.timestamp).total_seconds())
             if delta > expected_bar_seconds:
                 gaps += 1
                 intervals, remainder = divmod(delta, expected_bar_seconds)
-                missing += max(0, intervals - 1)
+                missing_in_gap = max(0, intervals - 1)
+                missing += missing_in_gap
                 if remainder:
                     off_interval += 1
+
+                # This is a calendar classification only. It does not assert
+                # that the broker market was closed for the entire interval.
+                day_count = (current.timestamp.date() - previous.timestamp.date()).days
+                overlaps_weekend = any(
+                    (previous.timestamp.date() + timedelta(days=offset)).weekday() >= 5
+                    for offset in range(day_count + 1)
+                )
+                if overlaps_weekend:
+                    weekend_gaps += 1
+                    weekend_missing += missing_in_gap
+                else:
+                    weekday_gaps += 1
+                    weekday_missing += missing_in_gap
     return DataQualityReport(
         candle_count=len(data),
         first_timestamp=_utc_iso(data[0].timestamp) or "",
@@ -104,6 +124,10 @@ def assess_data_quality(
         gap_count=gaps,
         estimated_missing_bars=missing,
         off_interval_gaps=off_interval,
+        calendar_weekend_overlap_gaps=weekend_gaps,
+        calendar_weekend_overlap_estimated_bars=weekend_missing,
+        weekday_only_gaps=weekday_gaps,
+        weekday_only_estimated_bars=weekday_missing,
         expected_bar_seconds=expected_bar_seconds,
     )
 
