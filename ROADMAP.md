@@ -175,3 +175,16 @@ A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timefram
 - [x] Verify archive and integrity-check implementation in GitHub Actions: 73 tests passed and Ruff passed on commit `e7a34e37b8ba063d73f339eb90717e93111a6b52`.
 - [ ] Retrieve the user's Lirunex M5, M15, H1 and H4 histories and independently verify the archived artifacts and broker metadata before interpreting results.
 - [ ] Preserve any native MT5 terminal-export file separately if one is generated; the API source snapshot is a field-level serialization, not a byte-identical native terminal export.
+
+
+
+### Lirunex M15 archive review — diagnostic correction
+
+- [x] Review the user's existing M15 archive and verification output; no repeat export is required for this review.
+- [x] Separate raw interval-gap totals into calendar weekend-overlap and weekday-only categories without assuming broker session hours or silently removing candles.
+- [x] Preserve compatibility with existing version-1 archive manifests when verifying their original data-quality fields.
+- [x] Document that 46,494 of 70,227 M15 bars have zero recorded spread; historical spread cannot be inferred from the point-in-time 20-point live reading.
+- [ ] Verify the revised diagnostics in CI.
+- [ ] Inspect the revised M15 report and classify remaining weekday-only gaps against Lirunex trading sessions/holidays before data sign-off.
+- [ ] Confirm historical spread, commission and swap assumptions from broker evidence or use clearly labelled stress scenarios; current zero-cost archive defaults are placeholders, not verified charges.
+- [ ] Only after data and cost gates pass, run the fixed EMA 20/50 + EMA 200 + RSI 14 strategy research with chronological development/validation/OOS splits.
