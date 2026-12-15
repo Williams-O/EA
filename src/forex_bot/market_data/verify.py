@@ -143,7 +143,10 @@ def verify_archive_bundle(manifest_path: str | Path) -> dict[str, Any]:
     actual_quality = asdict(assess_data_quality(
         normalized_candles, expected_bar_seconds=expected_interval,
     ))
-    if actual_quality != quality_metadata:
+    # Older version-1 manifests predate the calendar-weekend split fields.
+    # Compare every field they recorded, while requiring exact values for all
+    # fields present in newer manifests.
+    if any(actual_quality.get(key) != value for key, value in quality_metadata.items()):
         raise ValueError("Data-quality diagnostics do not match the archived candle data.")
     if normalized_candles[0].timestamp.isoformat(timespec="microseconds") != manifest.get(
         "data_start_utc"
