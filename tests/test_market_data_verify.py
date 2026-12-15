@@ -50,6 +50,9 @@ def test_verifier_accepts_intact_archive_and_returns_verified_context(tmp_path):
     assert result["symbol"] == "XAUUSD.std"
     assert result["timeframe"] == "M5"
     assert result["source_snapshot_sha256"] == artifacts["source_snapshot_sha256"]
+    assert result["data_quality"]["zero_spread_bars"] == 0
+    assert "weekday_only_gaps" in result["data_quality"]
+    assert "calendar_weekend_overlap_gaps" in result["data_quality"]
 
 
 def test_verifier_rejects_modified_source_or_normalized_files(tmp_path):
