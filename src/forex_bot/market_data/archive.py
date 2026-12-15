@@ -84,7 +84,7 @@ def archive_historical_run(
         normalized_candles_sha256=normalized_hash,
     )
     manifest_path = directory / f"{stem}_manifest.json"
-    manifest_path.write_text(manifest_to_json(manifest) + "\\n", encoding="utf-8")
+    manifest_path.write_text(manifest_to_json(manifest) + "\n", encoding="utf-8")
     return {
         "source_snapshot": source_path,
         "normalized_candles": normalized_path,
