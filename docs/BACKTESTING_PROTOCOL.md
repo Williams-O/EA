@@ -158,3 +158,17 @@ After export, independently verify the manifest hashes against the files
 before using the dataset. Back up all three artifacts together. Do not edit
 the archived CSVs in place; create a new export bundle if data or metadata
 changes.
+
+
+### Independent archive verification
+
+Run `verify-xauusd-archive <path-to-manifest.json>` before using a saved
+dataset. The verifier recomputes the manifest's canonical hash, checks the
+exact saved-byte SHA-256 of both CSV artifacts, parses and validates both
+candle files, confirms source/normalized candle parity, recomputes the
+normalized candle-history fingerprint, and checks candle count, date bounds,
+broker context and symbol specifications. It fails closed on missing files,
+unexpected CSV schemas, modified content or inconsistent metadata. This
+integrity check does not establish that the broker's market history is
+economically complete or that the broker metadata was correct at a later date;
+retain the original account/server context and review data-quality warnings.
