@@ -171,5 +171,6 @@ A demo-only native MT5 XAUUSD EA attaches to gold charts, detects chart timefram
 - [x] Record chronological split boundaries, indices and warm-up context when split results are supplied.
 - [x] Add non-mutating diagnostics for interval gaps, estimated missing bars, zero tick-volume bars and zero-spread bars; reject duplicate/out-of-order timestamps and invalid OHLC.
 - [x] Add MT5 export archive bundles containing a deterministic source-field snapshot, normalized candle CSV, SHA-256 hashes, and JSON run manifest with broker/server/account currency and symbol metadata.
+- [x] Add an independent archive verifier for manifest integrity, exact file hashes, source/normalized parity, candle-history hash, date bounds and broker metadata.
 - [ ] Retrieve the user's Lirunex M5, M15, H1 and H4 histories and independently verify the archived artifacts and broker metadata before interpreting results.
 - [ ] Preserve any native MT5 terminal-export file separately if one is generated; the API source snapshot is a field-level serialization, not a byte-identical native terminal export.
