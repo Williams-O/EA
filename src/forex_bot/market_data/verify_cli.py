@@ -21,7 +21,7 @@ def main() -> None:
         result["candle_count"], result["symbol"], result["timeframe"],
         result["data_sha256"], result["broker"], result["server"],
     )
-    logging.info(
+    logger.info(
         "Source SHA-256: %s | Normalized SHA-256: %s | Manifest SHA-256: %s",
         result["source_snapshot_sha256"], result["normalized_candles_sha256"],
         result["manifest_sha256"],
